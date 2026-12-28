@@ -1,0 +1,239 @@
+# AI-Driven Automatic Video Editing Studio
+
+A local-first, full-stack AI video editing studio that transforms raw A-roll footage, external audio, and local B-roll/meme folders into polished, broadcast-ready horizontal (`16:9`) or vertical (`9:16`) videos. Built with **FastAPI**, **Next.js 15**, **Remotion + Three.js**, **FFmpeg/OpenCV**, **Faster-Whisper**, and **Google Gemini (`google-genai`)**.
+
+Supports both a **5-stage human-in-the-loop editing studio** (with immutable versioned artifacts at every step) and a **1-Click Full Autopilot** mode with `720p` draft-first approval, `1080p`/`4K` master rendering, multi-short batching, and non-destructive **DaVinci Resolve (FCPXML + ProRes 4444 Alpha + `.cube` 3D LUT)** export.
+
+---
+
+## Key Capabilities
+
+- **5-Stage Human-in-the-Loop Pipeline + 1-Click Autopilot**
+  - Run each stage interactively with manual review and AI copilot refinements, or run end-to-end **Full Autopilot** with crash-resumable checkpoints, `720p` preview approval gates, and selective `1080p`/`4K` HQ rendering.
+- **Zero-Touch Plugin Registry (`171` Built-In Effects)**
+  - Every effect lives under `effects_registry/<effect_id>/` with a strict JSON Schema `manifest.json` and renderer (`renderer.py` and/or Remotion `Component.tsx`).
+  - Auto-discovered at runtime by the backend and Remotion (`sync-registry.mjs`) with **Two-Tier AI exposure** (Tier-1 compact index for Storyboarding; Tier-2 full parameter schemas for Creative Direction & validation).
+- **Non-Destructive DaVinci Resolve Master Export**
+  - Exports a complete editable package: multi-track **FCPXML 1.10**, `.srt` subtitles, original camera footage links, B-roll & AI visuals, individual **Apple ProRes 4444 transparent `.mov`** motion graphics overlays, separated voice/SFX/music `.wav` stems, and mathematically sampled **33×33×33 `.cube` 3D LUTs**.
+- **Spatial Awareness & Depth-Layered Compositing**
+  - Samples face bounding boxes, eye-line height, subject matting masks, negative-space safe zones, motion energy, and dominant colors so text, callouts, and behind-subject graphics never obstruct the speaker.
+- **Studio Asset & Brand Ecosystem**
+  - **3-Folder Self-Contained Vault** (external non-destructive streaming for A-roll, B-roll, and comedy memes), **Brand Profiles**, **Faces Directory**, **Vector Vault** (reusable SVGs for the Skill Morph Engine), **15-Video Graphic Diversity Rotation**, **Stage-Mic Broadcast Audio Enhancement**, **Multilingual Support**, and live **API Cost Tracking** with spend caps.
+- **Offline Mock Mode & Immutable Versioning**
+  - Swap `AI_PROVIDER=mock` to run pipelines and automated tests without consuming API quota. Every stage writes versioned artifacts (`v1`, `v2`, …) and never mutates original uploaded footage.
+
+---
+
+## Editing Pipeline Architecture
+
+```mermaid
+flowchart LR
+    S1["Stage 1<br/>Upload, Vault & Audio Sync"]
+    S2["Stage 2<br/>Transcribe & Script Director<br/>(Human Approval Gate)"]
+    S3["Stage 3 & 3.5<br/>Deterministic EDL Stitch<br/>+ Spatial Visual Analysis"]
+    S4A["Stage 4A<br/>AI Storyboard<br/>(Tier-1 Effect Index)"]
+    S4B["Stage 4B<br/>Creative Director<br/>(Tier-2 Full Schemas)"]
+    S5["Stage 5<br/>Hybrid Render + AI QA Critic<br/>(RFC 6902 Auto-Refine)"]
+    EXP["Delivery<br/>MP4 (720p/1080p/4K)<br/>+ DaVinci Resolve FCPXML"]
+
+    S1 --> S2 --> S3 --> S4A --> S4B --> S5 --> EXP
+    S5 -. "QA Patches (capped)" .-> S4B
+```
+
+| Stage | Responsibility | Immutable Artifacts |
+| --- | --- | --- |
+| **Stage 1** | Multi-clip A-roll ingest, external folder vault streaming, external audio sync, audio enhancement presets (`stage_mic_hall`, etc.), B-roll & meme indexing | Raw media (untouched) + proxies |
+| **Stage 2** | Word-level transcription (Gemini / Faster-Whisper), false-start/stumble/filler detection, repeated take grouping & ranking, multi-short planning, human approval | `transcript_v{n}.json`, `script_proposal_v{n}.json`, `approved_script_v{n}.json` |
+| **Stage 3 & 3.5** | Deterministic EDL stitching with audio crossfades & loudness normalization (`-14.0 LUFS` / `-1.5 dBTP`), remapped word timestamps, face/subject/safe-zone/matting telemetry | `master_cut_v{n}.json`, `stitched_transcript_v{n}.json`, `visual_analysis_v{n}.json` |
+| **Stage 4A** | Narrative beat sheet with trigger words, anticipation offsets, placement intent, SFX cues, and music mood | `storyboard_v{n}.json` |
+| **Stage 4B** | Full multi-track timeline (`video_fx`, `b_roll`, `behind_subject`, `motion_graphics`, `3d_objects`, `captions`, `transition`, `audio_sfx`) validated against effect manifests | `composition_v{n}.json` |
+| **Stage 5** | Hybrid rendering (Remotion 2D/3D + headless FFmpeg/OpenCV) + multimodal QA Critic scoring visual obstruction, timing sync, pacing fatigue, and audio balance with RFC 6902 patch loops | `qa_report_v{n}.json`, `final_v{n}.mp4` |
+
+---
+
+## Effects Registry (`171` Plugins)
+
+All effects are auto-discovered from `effects_registry/<effect_id>/manifest.json`:
+
+| Category | Count | Engine Breakdown |
+| --- | ---: | --- |
+| `ui_graphic` | 56 | **FFmpeg / OpenCV (`ffmpeg_cv`):** 121 |
+| `stylistic` | 29 | **Remotion 2D (`remotion_2d`):** 36 |
+| `typography` | 27 | **Remotion 3D / Three.js (`remotion_3d`):** 14 |
+| `matting_depth` | 24 | |
+| `3d_object` | 15 | |
+| `camera` | 9 | |
+| `transition` | 7 | |
+| `b_roll` | 4 | |
+
+> All `remotion_2d` and `remotion_3d` plugins also include headless Python `renderer.py` fallbacks so rendering works reliably on Windows even without headless Chrome (`RENDER_OVERLAY_BACKEND=auto | remotion | ffmpeg_fallback`).
+
+---
+
+## Tech Stack
+
+- **Backend (`backend/`):** Python 3.11+, FastAPI, Uvicorn, Pydantic v2, SQLAlchemy + SQLite, `google-genai`, `faster-whisper`, OpenCV (`opencv-python-headless`), Pillow, NumPy, SciPy, `jsonschema`, FFmpeg/FFprobe, managed with `uv`.
+- **Frontend (`frontend/`):** Next.js 15, React 19, TypeScript 5.7, Tailwind CSS v4, Zod, Lucide React.
+- **Renderer (`renderer/`):** Remotion 4, React 18, Three.js, React Three Fiber (`@react-three/fiber`, `@remotion/three`).
+
+---
+
+## Prerequisites
+
+Verify your environment with `python scripts/check_deps.py`:
+
+- **Python** `>= 3.11`
+- **`uv`** (recommended Python package manager)
+- **Node.js** `>= 18` & **npm**
+- **FFmpeg** and **FFprobe** on `PATH`
+
+---
+
+## Quick Start
+
+### 1. Clone and configure environment
+
+```bash
+git clone https://github.com/Scem-Dev/ai-video-editing-studio.git
+cd ai-video-editing-studio
+cp .env.example .env
+```
+
+Edit `.env` and add your keys:
+- Set `AI_PROVIDER=gemini` and `GEMINI_API_KEY=...` for live Gemini editing, **or** set `AI_PROVIDER=mock` to run offline without API quota.
+- Optionally add `PEXELS_API_KEY` and/or `PIXABAY_API_KEY` for online stock B-roll (local stock folders work offline).
+
+### 2. Install dependencies
+
+```bash
+# Check system prerequisites
+python scripts/check_deps.py
+
+# Backend (Python / uv)
+cd backend && uv sync && cd ..
+
+# Frontend (Next.js)
+cd frontend && npm install && cd ..
+
+# Remotion Renderer (optional, for Remotion 2D/3D rendering & Studio preview)
+cd renderer && npm install && npm run sync-registry && cd ..
+```
+
+### 3. Start the Studio
+
+**Windows (PowerShell):**
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/dev.ps1
+# Or skip dependency checks:
+powershell -ExecutionPolicy Bypass -File scripts/dev.ps1 -SkipChecks
+```
+
+**macOS / Linux:**
+```bash
+bash scripts/dev.sh
+```
+
+Or run services manually in separate terminals:
+```bash
+# Terminal 1 — FastAPI Backend (http://127.0.0.1:8000, docs at /docs)
+cd backend && uv run uvicorn app.main:app --reload --reload-dir app --host 127.0.0.1 --port 8000
+
+# Terminal 2 — Next.js Frontend (http://127.0.0.1:3000)
+cd frontend && npm run dev
+```
+
+Open **http://127.0.0.1:3000** in your browser.
+
+---
+
+## Key Environment Variables
+
+See [`.env.example`](.env.example) and [`backend/app/config.py`](backend/app/config.py) for all options:
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `AI_PROVIDER` | `mock` / `gemini` | `gemini` for production (`google-genai`), `mock` for offline/testing |
+| `GEMINI_API_KEY` | *(empty)* | Google Gemini API key (never commit `.env`) |
+| `GEMINI_SERVICE_TIER` | `flex` | Gemini service tier (`flex` for discounted batch/flex processing) |
+| `GEMINI_MODEL_*` | configurable | Per-stage model overrides (`TRANSCRIBE`, `SCRIPT_DIRECTOR`, `STORYBOARD`, `CREATIVE_DIRECTOR`, `QA_CRITIC`, `IMAGE`, `VEO`) |
+| `PEXELS_API_KEY` / `PIXABAY_API_KEY` | *(empty)* | Optional stock B-roll providers |
+| `WHISPER_MODEL_SIZE` / `WHISPER_DEVICE` | `small` / `auto` | Local Faster-Whisper transcription settings (`auto`, `cuda`, `cpu`) |
+| `RENDER_OVERLAY_BACKEND` | `auto` | Overlay renderer backend: `auto`, `remotion`, or `ffmpeg_fallback` |
+| `DEFAULT_FPS` / `DEFAULT_WIDTH` / `DEFAULT_HEIGHT` | `30` / `1920` / `1080` | Default render frame rate and resolution |
+| `DEFAULT_TARGET_LUFS` / `DEFAULT_AUDIO_CROSSFADE_MS` | `-14.0` / `35` | Broadcast loudness target and clip audio crossfade |
+| `MAX_AUTO_REFINE_ITERATIONS` | `2` | Upper bound on Stage 5 AI QA auto-refine passes |
+| `PROJECT_SPEND_CAP_INR` / `MONTHLY_SPEND_CAP_INR` | `0.0` | Optional cost guardrails (0 = unlimited) |
+
+---
+
+## Testing & Verification
+
+```bash
+# Run the full backend test suite (pytest)
+cd backend && uv run pytest -v
+
+# Verify effect registry discovery & manifest schema compliance
+cd backend && uv run pytest tests/test_effect_registry.py
+
+# End-to-end smoke test
+python scripts/smoke_test.py
+
+# Frontend & Renderer typechecks
+cd frontend && npm run typecheck
+cd renderer && npm run typecheck
+```
+
+---
+
+## Adding a New Effect Plugin
+
+Because of the **Zero-Touch Effect Discovery** architecture (see [`ARCHITECTURE_RULES.md`](ARCHITECTURE_RULES.md)), adding a new effect requires **no edits** to orchestration, AI prompt templates, or backend routers:
+
+1. Create a folder `effects_registry/<your_effect_id>/`.
+2. Add `manifest.json` matching `EffectManifestSchema` (`backend/app/schemas/effect_manifest.py`) with `id`, `version`, `name`, `category`, `engine`, `default_track`, `ai_summary`, `ai_usage_guidelines`, `visual_requirements`, `constraints`, and JSON Schema `parameters_schema`.
+3. Add the renderer:
+   - `renderer.py` for `ffmpeg_cv` / `audio_fx` (and as a headless fallback for Remotion effects).
+   - `Component.tsx` for `remotion_2d` / `remotion_3d`.
+4. Sync and verify:
+   ```bash
+   cd renderer && npm run sync-registry
+   cd ../backend && uv run pytest tests/test_effect_registry.py
+   ```
+
+---
+
+## Project Structure
+
+```text
+ai-video-editing-studio/
+├── backend/
+│   ├── app/
+│   │   ├── ai/              # AIProvider abstraction, Gemini/Mock providers & prompt templates
+│   │   ├── assets/          # Bundled style-pack fonts, art, and reference assets
+│   │   ├── core/            # FFmpeg utils, palettes, style engines, cost tracker, async queue
+│   │   ├── db/              # SQLAlchemy models & SQLite initialization
+│   │   ├── routers/         # 18 FastAPI routers (projects, autopilot, script, vision, qa, etc.)
+│   │   ├── schemas/         # Strict Pydantic v2 contracts (EDL, Storyboard, Composition, QA)
+│   │   └── services/        # Pipeline services, Autopilot, Render engine, DaVinci/FCPXML export
+│   └── tests/               # 50+ pytest suites covering pipeline, schemas, effects & exports
+├── frontend/
+│   └── src/
+│       ├── app/             # Next.js 15 App Router pages (Studio, Vector Vault, Skill QA Log)
+│       ├── components/      # Stage 1–5 UIs, Timeline Studio, Brand/Face/B-Roll/Skill panels
+│       └── lib/             # API client & Zod schemas mirroring backend Pydantic models
+├── renderer/
+│   ├── scripts/             # sync-registry.mjs (auto-registers Remotion effect plugins)
+│   └── src/                 # OverlayComposition, 2D motion primitives, 3D Three.js scene
+├── effects_registry/        # 171 self-contained visual, typography, 3D & matting effect plugins
+├── scripts/                 # check_deps.py, dev.ps1, dev.sh, smoke_test.py, asset installers
+├── storage/                 # Local SQLite DB (ignored), vector_vault SVGs & media vault folders
+├── ARCHITECTURE_RULES.md    # Engineering invariants & schema contracts
+├── Makefile                 # Common check, setup, dev, test, smoke targets
+└── .env.example             # Environment variable template
+```
+
+---
+
+## Engineering Rules
+
+Core architectural invariants—including zero-touch plugin discovery, immutable versioned artifacts, Pydantic v2 + Zod schema parity, and safe subprocess handling—are documented in [`ARCHITECTURE_RULES.md`](ARCHITECTURE_RULES.md).
