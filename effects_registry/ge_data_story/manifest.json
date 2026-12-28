@@ -1,0 +1,56 @@
+{
+  "id": "ge_data_story",
+  "version": "1.0.0",
+  "name": "Ghost: Data Story",
+  "category": "ui_graphic",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "Cream dot-grid paper with animated red & blue pencil comparison bars and real source attribution.",
+  "ai_usage_guidelines": "Use whenever the speaker states real sourced numbers, benchmarks, ROI, or cost comparisons.",
+  "tags": [
+    "ghost_editor",
+    "data_story",
+    "chart",
+    "dataviz",
+    "pencil"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "marker_scribble"
+  ],
+  "constraints": {
+    "min_duration_sec": 1.0,
+    "max_duration_sec": 10.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string",
+        "default": "Real Cost Drop"
+      },
+      "labels": {
+        "type": "string",
+        "default": "Std|Flex|Cache"
+      },
+      "values": {
+        "type": "string",
+        "default": "100|50|5"
+      },
+      "source": {
+        "type": "string",
+        "default": "SOURCE: VERIFIED LEDGER"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#a8283a",
+    "icon": "bar-chart-2"
+  }
+}

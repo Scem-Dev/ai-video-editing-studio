@@ -1,0 +1,55 @@
+{
+  "id": "picture_in_picture_cam",
+  "version": "1.0.0",
+  "name": "Picture-in-Picture Cam",
+  "category": "camera",
+  "engine": "ffmpeg_cv",
+  "default_track": "video_fx",
+  "ai_summary": "Rounded glowing floating speaker PiP bubble positioned neatly in a corner.",
+  "ai_usage_guidelines": "Use when showing dense background visuals while maintaining human eye contact.",
+  "tags": [
+    "pip",
+    "bubble",
+    "camera",
+    "overlay",
+    "explainer"
+  ],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "pop_ui"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.6,
+    "max_duration_sec": 10.0,
+    "mutually_exclusive_categories": [
+      "b_roll"
+    ]
+  },
+  "parameters_schema": {
+    "type": "object",
+    "required": [],
+    "properties": {
+      "x_norm": {
+        "type": "number",
+        "default": 0.84
+      },
+      "y_norm": {
+        "type": "number",
+        "default": 0.78
+      },
+      "accent_color": {
+        "type": "string",
+        "default": "#6366f1"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#6366f1",
+    "icon": "picture-in-picture"
+  }
+}

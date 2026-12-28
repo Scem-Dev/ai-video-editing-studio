@@ -1,0 +1,68 @@
+{
+  "id": "bento_pip_layout",
+  "name": "Bento PiP Layout",
+  "category": "stylistic",
+  "engine": "ffmpeg_cv",
+  "default_track": "video_fx",
+  "ai_summary": "Dark dot-grid canvas with rounded bottom PiP A-roll speaker frame and mixed sans + gold italic top title slot.",
+  "ai_usage_guidelines": "Core layout for bento_explainer style. Keep active across instructional beats; toggle mode='fullscreen' for brief emphasis punch-outs.",
+  "tags": [
+    "bento_explainer",
+    "pip",
+    "layout",
+    "dot_grid",
+    "reels"
+  ],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "whoosh_soft"
+  ],
+  "constraints": {
+    "min_duration_sec": 1.0,
+    "max_duration_sec": 60.0,
+    "mutually_exclusive_categories": [
+      "b_roll"
+    ]
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "mode": {
+        "type": "string",
+        "enum": [
+          "pip",
+          "fullscreen"
+        ],
+        "default": "pip"
+      },
+      "title": {
+        "type": "string",
+        "maxLength": 60,
+        "default": ""
+      },
+      "accent_phrase": {
+        "type": "string",
+        "maxLength": 60,
+        "default": ""
+      },
+      "bg_color": {
+        "type": "string",
+        "default": "#0a0a0c"
+      },
+      "accent_color": {
+        "type": "string",
+        "default": "#f59e0b"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#f59e0b",
+    "icon": "layout"
+  },
+  "version": "1.0.0"
+}

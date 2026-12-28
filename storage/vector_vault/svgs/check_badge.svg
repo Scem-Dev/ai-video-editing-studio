@@ -1,0 +1,5 @@
+<svg viewBox="0 0 256 256">
+  <circle cx="128" cy="128" r="92" fill="#SECONDARY#" stroke="#INK#" stroke-width="9"/>
+  <circle cx="128" cy="128" r="72" fill="#PRIMARY#" fill-opacity="0.28"/>
+  <path d="M80 132 L114 166 L180 94" fill="none" stroke="#SURFACE#" stroke-width="18"/>
+</svg>

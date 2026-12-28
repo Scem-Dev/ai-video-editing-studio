@@ -1,0 +1,47 @@
+{
+  "id": "shadow_puppet",
+  "version": "1.0.0",
+  "name": "Shadow Puppet",
+  "category": "matting_depth",
+  "engine": "ffmpeg_cv",
+  "default_track": "video_fx",
+  "ai_summary": "Dramatic theatrical cast-shadow silhouette offset behind the matted speaker over bold color.",
+  "ai_usage_guidelines": "Use for storytelling intrigue, dramatic pivots, or stylized villain/hero framing.",
+  "tags": [
+    "shadow",
+    "silhouette",
+    "matting",
+    "dramatic",
+    "theatrical"
+  ],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": true,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "whoosh_soft"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.6,
+    "max_duration_sec": 10.0,
+    "mutually_exclusive_categories": [
+      "b_roll"
+    ]
+  },
+  "parameters_schema": {
+    "type": "object",
+    "required": [],
+    "properties": {
+      "backdrop_color": {
+        "type": "string",
+        "default": "#f59e0b"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#f59e0b",
+    "icon": "moon"
+  }
+}

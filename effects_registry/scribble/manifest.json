@@ -1,0 +1,49 @@
+{
+  "id": "scribble",
+  "version": "1.0.0",
+  "name": "Scribble",
+  "category": "stylistic",
+  "engine": "remotion_2d",
+  "default_track": "motion_graphics",
+  "ai_summary": "Fast animated hand-drawn marker underline or scribble highlight pointing to key elements.",
+  "ai_usage_guidelines": "Use to quickly draw attention to a spoken phrase or on-screen detail.",
+  "tags": [
+    "scribble",
+    "underline",
+    "marker",
+    "hand_drawn",
+    "arrow"
+  ],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": true,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "pop_ui"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.4,
+    "max_duration_sec": 5.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "required": [],
+    "properties": {
+      "label": {
+        "type": "string",
+        "default": ""
+      },
+      "accent_color": {
+        "type": "string",
+        "default": "#f43f5e"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#f43f5e",
+    "icon": "edit-3"
+  }
+}

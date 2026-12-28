@@ -1,0 +1,53 @@
+{
+  "id": "map_route_trace",
+  "version": "1.0.0",
+  "name": "Map Route Trace",
+  "category": "ui_graphic",
+  "engine": "remotion_2d",
+  "default_track": "motion_graphics",
+  "ai_summary": "Animated vector map card tracing a route between two locations with glowing pins.",
+  "ai_usage_guidelines": "Use when describing travel, supply chains, expansion, or geographic journeys.",
+  "tags": [
+    "map",
+    "route",
+    "travel",
+    "location",
+    "pins"
+  ],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": true,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "whoosh_soft"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.6,
+    "max_duration_sec": 10.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "required": [],
+    "properties": {
+      "headline": {
+        "type": "string",
+        "default": "SF \u2192 NYC \u2192 TOKYO"
+      },
+      "subtitle": {
+        "type": "string",
+        "default": "Global Route"
+      },
+      "accent_color": {
+        "type": "string",
+        "default": "#10b981"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#10b981",
+    "icon": "map-pin"
+  }
+}

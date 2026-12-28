@@ -1,0 +1,7 @@
+<svg viewBox="0 0 256 256">
+  <path d="M88 86 C88 42 168 42 168 86" fill="none" stroke="#INK#" stroke-width="12"/>
+  <polygon points="48,86 208,86 220,224 36,224" fill="#PRIMARY#" stroke="#INK#" stroke-width="8"/>
+  <circle cx="96" cy="116" r="10" fill="#INK#"/>
+  <circle cx="160" cy="116" r="10" fill="#INK#"/>
+  <path d="M96 116 C96 154 160 154 160 116" fill="none" stroke="#SURFACE#" stroke-width="9"/>
+</svg>

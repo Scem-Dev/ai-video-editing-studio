@@ -1,0 +1,103 @@
+{
+  "id": "ec_poster_dark",
+  "version": "1.0.0",
+  "name": "Eclipse: Dark Moving Poster",
+  "category": "stylistic",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "Pure black editorial poster with hairline corner brackets, scrolling giant grey background marquee, surreal cutout & crimson dot accent.",
+  "ai_usage_guidelines": "Alternate with Light Moving Poster for high-contrast dramatic claims, secrets, or deep-dive lines.",
+  "tags": [
+    "eclipse",
+    "moving_poster",
+    "dark",
+    "marquee",
+    "editorial",
+    "minimal",
+    "high_contrast"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "eclipse_whoosh",
+    "eclipse_thump"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.9,
+    "max_duration_sec": 8.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "small_line": {
+        "type": "string",
+        "default": "go"
+      },
+      "big_line": {
+        "type": "string",
+        "default": "deeper"
+      },
+      "bg_word": {
+        "type": "string",
+        "default": "deeper"
+      },
+      "margin_label": {
+        "type": "string",
+        "default": "02 \u00b7 ARCHIVE"
+      },
+      "art": {
+        "type": "string",
+        "enum": [
+          "auto",
+          "reel",
+          "bulb",
+          "helmet",
+          "watch_face",
+          "hourglass",
+          "chair",
+          "bust",
+          "saturn",
+          "tv",
+          "gramo",
+          "magnet",
+          "typew",
+          "bino",
+          "cine",
+          "chimp",
+          "diver",
+          "stone",
+          "eye0",
+          "eye1",
+          "panel",
+          "hand",
+          "buzz",
+          "sr71"
+        ],
+        "default": "helmet"
+      },
+      "throw_dir": {
+        "type": "string",
+        "enum": [
+          "right",
+          "left",
+          "up",
+          "down"
+        ],
+        "default": "left"
+      },
+      "accent_hex": {
+        "type": "string",
+        "default": "#d30d0f"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#d30d0f",
+    "icon": "moon"
+  }
+}

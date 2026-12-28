@@ -1,0 +1,42 @@
+{
+  "id": "glass_editorial_captions",
+  "version": "1.0.0",
+  "name": "Glass Editorial Colorful Captions",
+  "category": "typography",
+  "engine": "ffmpeg_cv",
+  "default_track": "captions",
+  "ai_summary": "Frosted Gaussian-blurred glass pill with 3-font editorial typography (Calligraphic Script lead-in + Giant Glowing Colored Display Hero Keyword + Light Sans trailing word).",
+  "ai_usage_guidelines": "Best signature caption style for high-retention Reels/Shorts and podcasts. Automatically highlights the most important keyword or metric in vibrant glowing color.",
+  "tags": ["captions", "subtitles", "glassmorphism", "editorial", "colorful", "highlight", "viral"],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [],
+  "constraints": {
+    "min_duration_sec": 0.5,
+    "max_duration_sec": 600.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "preset_style": {
+        "type": "string",
+        "enum": ["broadcast_karaoke", "glass_editorial", "colorful_pop_pills", "serif_starburst", "neon_glow", "classic_pill"],
+        "default": "broadcast_karaoke"
+      },
+      "palette": {
+        "type": "string",
+        "enum": ["scene_adaptive", "auto_rainbow", "golden_glow", "hot_magenta", "cyber_lime", "electric_cyan", "coral_editorial", "violet_aurora", "custom"],
+        "default": "scene_adaptive"
+      },
+      "highlight_color": { "type": "string", "default": "#facc15" },
+      "text_color": { "type": "string", "default": "#ffffff" },
+      "font_scale": { "type": "number", "minimum": 0.7, "maximum": 1.5, "default": 1.0 }
+    }
+  },
+  "preview_metadata": { "accent_color": "#facc15", "icon": "sparkles" }
+}

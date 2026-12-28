@@ -1,0 +1,49 @@
+{
+  "id": "camera_shake_impact",
+  "version": "1.0.0",
+  "name": "Camera Shake Impact",
+  "category": "camera",
+  "engine": "ffmpeg_cv",
+  "default_track": "video_fx",
+  "ai_summary": "Short damped procedural camera shake amplifying slams, stamps, or shocking words.",
+  "ai_usage_guidelines": "Keep ultra-brief (0.3s-0.8s) synchronized to a heavy word or stamp slam.",
+  "tags": [
+    "shake",
+    "impact",
+    "punch",
+    "camera",
+    "hit"
+  ],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "stamp_slam"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.3,
+    "max_duration_sec": 1.5,
+    "mutually_exclusive_categories": [
+      "b_roll"
+    ]
+  },
+  "parameters_schema": {
+    "type": "object",
+    "required": [],
+    "properties": {
+      "amplitude_px": {
+        "type": "number",
+        "minimum": 4,
+        "maximum": 40,
+        "default": 18
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#ef4444",
+    "icon": "activity"
+  }
+}

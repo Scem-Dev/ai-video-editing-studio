@@ -1,0 +1,49 @@
+{
+  "id": "ui_world",
+  "version": "1.0.0",
+  "name": "UI World",
+  "category": "3d_object",
+  "engine": "remotion_3d",
+  "default_track": "3d_objects",
+  "ai_summary": "Layered 3D floating software and app UI panels with depth parallax and smooth camera drift.",
+  "ai_usage_guidelines": "Use when explaining software architectures, SaaS workflows, or digital ecosystems.",
+  "tags": [
+    "3d",
+    "ui",
+    "software",
+    "panels",
+    "parallax"
+  ],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": true
+  },
+  "recommended_sfx": [
+    "whoosh_soft"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.6,
+    "max_duration_sec": 10.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "required": [],
+    "properties": {
+      "title": {
+        "type": "string",
+        "default": "UI WORLD"
+      },
+      "color": {
+        "type": "string",
+        "default": "#38bdf8"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#38bdf8",
+    "icon": "layers"
+  }
+}

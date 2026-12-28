@@ -1,0 +1,52 @@
+{
+  "id": "ge_news_package",
+  "version": "1.0.0",
+  "name": "Ghost: News Package",
+  "category": "ui_graphic",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "TV anchor broadcast lower-third strap with lemon category tab and live ticker bar.",
+  "ai_usage_guidelines": "Use for structured news segments, event recaps, BNI/showroom announcements, and authority updates.",
+  "tags": [
+    "ghost_editor",
+    "news_package",
+    "broadcast",
+    "lower_third",
+    "tv"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "whoosh_soft"
+  ],
+  "constraints": {
+    "min_duration_sec": 1.0,
+    "max_duration_sec": 10.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "category": {
+        "type": "string",
+        "default": "BREAKING REPORT"
+      },
+      "headline": {
+        "type": "string",
+        "default": "Key Takeaway From Today"
+      },
+      "ticker": {
+        "type": "string",
+        "default": "LIVE SEGMENT \u00b7 VERIFIED FACTS"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#f2cf1d",
+    "icon": "tv"
+  }
+}

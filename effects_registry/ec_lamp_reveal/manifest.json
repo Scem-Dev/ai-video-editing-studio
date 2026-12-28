@@ -1,0 +1,87 @@
+{
+  "id": "ec_lamp_reveal",
+  "version": "1.0.0",
+  "name": "Eclipse: Studio Lamp & Barcode",
+  "category": "stylistic",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "Light Eclipse poster starting in dramatic darkness as a directional studio lamp illuminates the cutout & crimson disc, anchored by a Swiss editorial barcode.",
+  "ai_usage_guidelines": "Use for dramatic reveals, clarity moments, or opening hooks (at most twice per video).",
+  "tags": [
+    "eclipse",
+    "lamp",
+    "barcode",
+    "reveal",
+    "moving_poster"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "eclipse_bulb",
+    "eclipse_thump"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.4,
+    "max_duration_sec": 12.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "small_line": {
+        "type": "string",
+        "default": "switch"
+      },
+      "big_line": {
+        "type": "string",
+        "default": "the light"
+      },
+      "art": {
+        "type": "string",
+        "enum": [
+          "auto",
+          "reel",
+          "bulb",
+          "helmet",
+          "watch_face",
+          "hourglass",
+          "chair",
+          "bust",
+          "saturn",
+          "tv",
+          "gramo",
+          "magnet",
+          "typew",
+          "bino",
+          "cine",
+          "chimp",
+          "diver",
+          "stone",
+          "eye0",
+          "eye1",
+          "panel",
+          "hand",
+          "buzz",
+          "sr71"
+        ],
+        "default": "gramo"
+      },
+      "code_label": {
+        "type": "string",
+        "default": "NO HANDS \u00b7 001"
+      },
+      "accent_hex": {
+        "type": "string",
+        "default": "#d30d0f"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#d30d0f",
+    "icon": "sun"
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "id": "vl_typed_opener",
+  "version": "1.0.0",
+  "name": "Vlog: Top-Left Typed Opener",
+  "category": "typography",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "Top-left two-line unboxed all-caps Inter Tight vlog hook title typing on letter-by-letter with a blinking block cursor.",
+  "ai_usage_guidelines": "Use during the opening 0-3s build before the music drop or at the start of a new section.",
+  "tags": [
+    "vlog_edits",
+    "typewriter",
+    "opener",
+    "hook",
+    "typography"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "vl_tick"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.4,
+    "max_duration_sec": 12.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "top_line": {
+        "type": "string",
+        "default": "ONE DAY"
+      },
+      "bottom_line": {
+        "type": "string",
+        "default": "TWO WHEELS"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#f6b808",
+    "icon": "terminal"
+  }
+}

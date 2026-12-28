@@ -1,0 +1,57 @@
+{
+  "id": "lb_circle_wipe_split",
+  "version": "1.0.0",
+  "name": "Lightbox: Circle Wipe Split Panel",
+  "category": "stylistic",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "Signature expanding white circle wipe opening into a top-half editorial spotlight panel (italic serif + bold headline + crimson label) with the speaker framed live below.",
+  "ai_usage_guidelines": "Use for major story turns ('now', 'here is the shift') keeping the speaker on screen.",
+  "tags": [
+    "lightbox",
+    "circle_wipe",
+    "split_screen",
+    "spotlight",
+    "editorial"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "whoosh_soft",
+    "lb_label"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.4,
+    "max_duration_sec": 12.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "italic_line": {
+        "type": "string",
+        "default": "one simple"
+      },
+      "bold_line": {
+        "type": "string",
+        "default": "spotlight"
+      },
+      "badge": {
+        "type": "string",
+        "default": "THE TURN"
+      },
+      "accent_hex": {
+        "type": "string",
+        "default": "#f0352b"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#f0352b",
+    "icon": "panel-top"
+  }
+}

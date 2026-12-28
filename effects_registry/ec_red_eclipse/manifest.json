@@ -1,0 +1,54 @@
+{
+  "id": "ec_red_eclipse",
+  "version": "1.0.0",
+  "name": "Eclipse: Red Eclipse Finale",
+  "category": "matting_depth",
+  "engine": "ffmpeg_cv",
+  "default_track": "behind_subject",
+  "ai_summary": "Signature closing finale: light ground fades to black as a dark moon closes over the crimson disc behind the speaker, igniting a fiery solar corona.",
+  "ai_usage_guidelines": "Use once at the end of a video (final 2-4s) for an unforgettable signature Eclipse closing beat.",
+  "tags": [
+    "eclipse",
+    "finale",
+    "corona",
+    "behind_subject",
+    "closing",
+    "signature"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": true,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "eclipse_riser",
+    "eclipse_boom"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.9,
+    "max_duration_sec": 8.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "small_line": {
+        "type": "string",
+        "default": "the"
+      },
+      "big_line": {
+        "type": "string",
+        "default": "eclipse"
+      },
+      "accent_hex": {
+        "type": "string",
+        "default": "#d30d0f"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#d30d0f",
+    "icon": "eclipse"
+  }
+}

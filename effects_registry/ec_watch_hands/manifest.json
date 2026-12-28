@@ -1,0 +1,56 @@
+{
+  "id": "ec_watch_hands",
+  "version": "1.0.0",
+  "name": "Eclipse: Spinning Pocket Watch",
+  "category": "ui_graphic",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "Light Eclipse poster featuring a vintage pocket watch over a crimson disc with live spinning hour, minute, and crimson second hands.",
+  "ai_usage_guidelines": "Use when talking about hours wasted, speed, patience, or long timelines.",
+  "tags": [
+    "eclipse",
+    "watch",
+    "clock",
+    "time",
+    "moving_poster"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "eclipse_ticks"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.4,
+    "max_duration_sec": 12.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "small_line": {
+        "type": "string",
+        "default": "a lot of"
+      },
+      "big_line": {
+        "type": "string",
+        "default": "hours"
+      },
+      "margin_label": {
+        "type": "string",
+        "default": "STILL RENDERING"
+      },
+      "accent_hex": {
+        "type": "string",
+        "default": "#d30d0f"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#d30d0f",
+    "icon": "clock"
+  }
+}

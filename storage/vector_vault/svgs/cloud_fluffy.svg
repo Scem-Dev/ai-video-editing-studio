@@ -1,0 +1,9 @@
+<svg viewBox="0 0 256 256">
+  <circle cx="88" cy="128" r="46" fill="#SURFACE#" stroke="#INK#" stroke-width="8"/>
+  <circle cx="138" cy="106" r="56" fill="#SURFACE#" stroke="#INK#" stroke-width="8"/>
+  <circle cx="182" cy="134" r="40" fill="#SURFACE#" stroke="#INK#" stroke-width="8"/>
+  <rect x="76" y="128" width="112" height="46" rx="22" fill="#SURFACE#"/>
+  <path d="M72 174 L190 174" stroke="#INK#" stroke-width="8"/>
+  <path d="M88 152 Q128 136 168 152" fill="none" stroke="#SECONDARY#" stroke-width="9"/>
+  <circle cx="138" cy="96" r="16" fill="#PRIMARY#" fill-opacity="0.35"/>
+</svg>

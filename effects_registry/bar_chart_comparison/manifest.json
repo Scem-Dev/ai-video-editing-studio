@@ -1,0 +1,61 @@
+{
+  "id": "bar_chart_comparison",
+  "name": "Sunburst Bar Chart Comparison",
+  "category": "ui_graphic",
+  "engine": "remotion_2d",
+  "default_track": "motion_graphics",
+  "ai_summary": "Full-screen radial sunburst backdrop with glowing shelf and animated comparison bars (e.g., 1x vs 10x).",
+  "ai_usage_guidelines": "Signature commercial_matting cutaway for dramatic before/after growth or 10x ROI reveals.",
+  "tags": [
+    "commercial_matting",
+    "sunburst",
+    "bar_chart",
+    "10x",
+    "growth"
+  ],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "riser_tension"
+  ],
+  "constraints": {
+    "min_duration_sec": 1.5,
+    "max_duration_sec": 8.0,
+    "mutually_exclusive_categories": [
+      "b_roll"
+    ]
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string",
+        "maxLength": 48,
+        "default": "10X GROWTH"
+      },
+      "left_label": {
+        "type": "string",
+        "maxLength": 24,
+        "default": "Before"
+      },
+      "right_label": {
+        "type": "string",
+        "maxLength": 24,
+        "default": "10x After"
+      },
+      "accent_color": {
+        "type": "string",
+        "default": "#f59e0b"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#f59e0b",
+    "icon": "trending-up"
+  },
+  "version": "1.0.0"
+}

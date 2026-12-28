@@ -1,0 +1,13 @@
+<svg viewBox="0 0 256 256">
+  <line x1="128" y1="16" x2="128" y2="38" stroke="#ACCENT#" stroke-width="9"/>
+  <line x1="48" y1="48" x2="64" y2="64" stroke="#ACCENT#" stroke-width="9"/>
+  <line x1="208" y1="48" x2="192" y2="64" stroke="#ACCENT#" stroke-width="9"/>
+  <line x1="26" y1="116" x2="48" y2="116" stroke="#SECONDARY#" stroke-width="9"/>
+  <line x1="208" y1="116" x2="230" y2="116" stroke="#SECONDARY#" stroke-width="9"/>
+  <path d="M82 122 C82 78 174 78 174 122 C174 146 156 158 154 176 L102 176 C100 158 82 146 82 122 Z" fill="#PRIMARY#" stroke="#INK#" stroke-width="8"/>
+  <circle cx="114" cy="108" r="14" fill="#SURFACE#" fill-opacity="0.6"/>
+  <path d="M114 152 L124 126 L132 142 L142 120" fill="none" stroke="#INK#" stroke-width="6"/>
+  <rect x="102" y="178" width="52" height="18" rx="6" fill="#SECONDARY#" stroke="#INK#" stroke-width="7"/>
+  <rect x="108" y="198" width="40" height="16" rx="6" fill="#SURFACE#" stroke="#INK#" stroke-width="7"/>
+  <rect x="116" y="216" width="24" height="12" rx="6" fill="#INK#"/>
+</svg>

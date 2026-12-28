@@ -1,0 +1,49 @@
+{
+  "id": "rabbit_hole",
+  "version": "1.0.0",
+  "name": "Rabbit Hole",
+  "category": "3d_object",
+  "engine": "remotion_3d",
+  "default_track": "3d_objects",
+  "ai_summary": "Recursive infinite 3D zoom tunnel pulling the viewer deeper into a mystery or complex topic.",
+  "ai_usage_guidelines": "Use when saying 'deep dive', 'rabbit hole', or transitioning into an investigative segment.",
+  "tags": [
+    "3d",
+    "tunnel",
+    "infinite",
+    "deep_dive",
+    "mystery"
+  ],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": true
+  },
+  "recommended_sfx": [
+    "riser_tension"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.6,
+    "max_duration_sec": 10.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "required": [],
+    "properties": {
+      "title": {
+        "type": "string",
+        "default": "DEEP DIVE"
+      },
+      "color": {
+        "type": "string",
+        "default": "#a855f7"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#a855f7",
+    "icon": "disc"
+  }
+}

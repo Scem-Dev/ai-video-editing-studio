@@ -1,0 +1,5 @@
+<svg viewBox="0 0 256 256">
+  <polygon points="128,28 228,214 28,214" fill="#PRIMARY#" stroke="#INK#" stroke-width="9"/>
+  <rect x="118" y="92" width="20" height="68" rx="10" fill="#INK#"/>
+  <circle cx="128" cy="186" r="12" fill="#ACCENT#" stroke="#INK#" stroke-width="5"/>
+</svg>

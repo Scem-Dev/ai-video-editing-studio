@@ -1,0 +1,32 @@
+{
+  "id": "green_screen",
+  "version": "1.0.0",
+  "name": "Green Screen",
+  "category": "matting_depth",
+  "engine": "ffmpeg_cv",
+  "default_track": "video_fx",
+  "ai_summary": "Removes the studio background via chroma key or AI foreground matting and places the speaker over a custom backdrop.",
+  "ai_usage_guidelines": "Use when transporting the speaker into a styled gradient studio, newsroom, or graphic backdrop.",
+  "tags": ["chroma_key", "background_replace", "matting", "studio"],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": true,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": ["whoosh_soft"],
+  "constraints": {
+    "min_duration_sec": 0.5,
+    "max_duration_sec": 20.0,
+    "mutually_exclusive_categories": ["b_roll"]
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "mode": { "type": "string", "enum": ["ai_matte", "chroma_green"], "default": "ai_matte" },
+      "bg_color_top": { "type": "string", "default": "#0f172a" },
+      "bg_color_bottom": { "type": "string", "default": "#312e81" }
+    }
+  },
+  "preview_metadata": { "accent_color": "#10b981", "icon": "wand" }
+}

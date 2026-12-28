@@ -1,0 +1,33 @@
+{
+  "id": "vertigo",
+  "version": "1.0.0",
+  "name": "Vertigo",
+  "category": "matting_depth",
+  "engine": "ffmpeg_cv",
+  "default_track": "video_fx",
+  "ai_summary": "Hitchcock dolly-zoom effect that warps background scale inversely against the foreground speaker for dramatic tension.",
+  "ai_usage_guidelines": "Use on shocking reveals, cliffhangers, or intense realizations. Pair with a tension riser SFX.",
+  "tags": ["dolly_zoom", "tension", "matting", "cinematic", "reveal"],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": true,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": ["riser_tension"],
+  "constraints": {
+    "min_duration_sec": 0.8,
+    "max_duration_sec": 6.0,
+    "mutually_exclusive_categories": ["b_roll"]
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "bg_scale_to": { "type": "number", "minimum": 1.1, "maximum": 1.6, "default": 1.32 },
+      "fg_scale_to": { "type": "number", "minimum": 0.9, "maximum": 1.15, "default": 0.96 },
+      "focal_x": { "type": "number", "minimum": 0.1, "maximum": 0.9, "default": 0.5 },
+      "focal_y": { "type": "number", "minimum": 0.1, "maximum": 0.9, "default": 0.42 }
+    }
+  },
+  "preview_metadata": { "accent_color": "#ec4899", "icon": "aperture" }
+}

@@ -1,0 +1,59 @@
+{
+  "id": "screen_pin_composite",
+  "name": "Screen-in-Screen Device Composite",
+  "category": "b_roll",
+  "engine": "ffmpeg_cv",
+  "default_track": "b_roll",
+  "ai_summary": "Composites the live A-roll speaker inside a stylized phone or laptop screen frame for high-retention pattern interrupts.",
+  "ai_usage_guidelines": "Signature viral_retention visual pattern interrupt (1.5-3.0s) framing the speaker inside a device screen.",
+  "tags": [
+    "viral_retention",
+    "screen_pin",
+    "device",
+    "composite",
+    "pattern_interrupt"
+  ],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "whoosh_soft"
+  ],
+  "constraints": {
+    "min_duration_sec": 1.0,
+    "max_duration_sec": 6.0,
+    "mutually_exclusive_categories": [
+      "camera"
+    ]
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "device": {
+        "type": "string",
+        "enum": [
+          "phone",
+          "laptop"
+        ],
+        "default": "phone"
+      },
+      "headline": {
+        "type": "string",
+        "maxLength": 48,
+        "default": ""
+      },
+      "accent_color": {
+        "type": "string",
+        "default": "#f59e0b"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#f59e0b",
+    "icon": "monitor"
+  },
+  "version": "1.0.0"
+}

@@ -1,0 +1,53 @@
+{
+  "id": "b_roll_overlay",
+  "version": "1.1.0",
+  "name": "AI B-Roll Image & Motion Clip",
+  "category": "b_roll",
+  "engine": "ffmpeg_cv",
+  "default_track": "b_roll",
+  "ai_summary": "Generates bespoke AI B-roll images animated with smooth Ken Burns camera motion (or matches local/stock footage) based on spoken words and visual mood, as fullscreen cutaways or Reels top-card inserts.",
+  "ai_usage_guidelines": "Use frequently (2-4 times per Short/Reel) whenever the speaker mentions concrete scenes, products, concepts, or stories. Provide a vivid visual `ai_prompt` matching the exact audio topic and framing. Use `layout: 'top_card'` on vertical 9:16 Reels to show the AI visual above the speaker, or `'fullscreen'` for full cutaways.",
+  "tags": ["b_roll", "ai_image", "ken_burns", "stock", "visual_cutaway", "reels", "storytelling"],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": ["whoosh_soft"],
+  "constraints": {
+    "min_duration_sec": 1.0,
+    "max_duration_sec": 12.0,
+    "mutually_exclusive_categories": ["camera", "matting_depth"]
+  },
+  "parameters_schema": {
+    "type": "object",
+    "required": ["search_keywords"],
+    "properties": {
+      "search_keywords": { "type": "string", "minLength": 2, "maxLength": 140, "default": "modern studio workspace" },
+      "ai_prompt": { "type": "string", "maxLength": 400, "default": "" },
+      "art_style": {
+        "type": "string",
+        "enum": [
+          "photorealistic",
+          "claymation",
+          "anime",
+          "pixel_art",
+          "flat_vector",
+          "comic_book",
+          "3d_animation",
+          "cartoon",
+          "retro_low_poly",
+          "storybook",
+          "toy_bricks"
+        ],
+        "default": "photorealistic"
+      },
+      "layout": { "type": "string", "enum": ["fullscreen", "top_card"], "default": "fullscreen" },
+      "resolved_path": { "type": "string" },
+      "fade_sec": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.25 },
+      "opacity": { "type": "number", "minimum": 0.3, "maximum": 1.0, "default": 1.0 }
+    }
+  },
+  "preview_metadata": { "accent_color": "#22c55e", "icon": "film" }
+}

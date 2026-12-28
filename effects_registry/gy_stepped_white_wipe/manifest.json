@@ -1,0 +1,36 @@
+{
+  "id": "gy_stepped_white_wipe",
+  "name": "Gym: 4-Step White Flash Wipe",
+  "category": "transition",
+  "engine": "ffmpeg_cv",
+  "version": "1.0.0",
+  "description": "Hard rhythmic 4-step horizontal staircase shutter wipe edged with bright solid-white flash bars snapping cleanly onto beat subdivisions.",
+  "ai_summary": "Hard rhythmic 4-step horizontal staircase shutter wipe edged with bright solid-white flash bars snapping cleanly onto beat subdivisions.",
+  "ai_usage_guidelines": "Use on energetic beat drops, emphasis hooks, or kinetic transitions in Gym / Hype Edits mode.",
+  "default_track": "motion_graphics",
+  "supported_orientations": [
+    "portrait",
+    "landscape",
+    "square"
+  ],
+  "tags": [
+    "gym",
+    "hype",
+    "transition",
+    "wipe",
+    "shutter",
+    "beat"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.4,
+    "max_duration_sec": 8.0,
+    "avoid_face_overlap": false,
+    "requires_subject_mask": false
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "default_sfx": "vl_shutter_3"
+}

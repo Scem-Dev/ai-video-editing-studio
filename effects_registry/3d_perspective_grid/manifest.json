@@ -1,0 +1,49 @@
+{
+  "id": "3d_perspective_grid",
+  "version": "1.0.0",
+  "name": "3D Perspective Grid",
+  "category": "3d_object",
+  "engine": "remotion_3d",
+  "default_track": "3d_objects",
+  "ai_summary": "Editorial/synthwave 3D perspective studio canvas with floating geometric elements.",
+  "ai_usage_guidelines": "Use for futuristic tech transitions, AI concepts, or high-energy intros.",
+  "tags": [
+    "3d",
+    "grid",
+    "synthwave",
+    "futuristic",
+    "tech"
+  ],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": true
+  },
+  "recommended_sfx": [
+    "riser_tension"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.6,
+    "max_duration_sec": 10.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "required": [],
+    "properties": {
+      "title": {
+        "type": "string",
+        "default": "FUTURE PIPELINE"
+      },
+      "color": {
+        "type": "string",
+        "default": "#ec4899"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#ec4899",
+    "icon": "grid"
+  }
+}

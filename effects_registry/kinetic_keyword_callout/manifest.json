@@ -1,0 +1,33 @@
+{
+  "id": "kinetic_keyword_callout",
+  "version": "1.0.0",
+  "name": "Kinetic Keyword Callout",
+  "category": "typography",
+  "engine": "remotion_2d",
+  "default_track": "motion_graphics",
+  "ai_summary": "Animated pop-up emphasis card highlighting a key term and sub-label inside open negative space.",
+  "ai_usage_guidelines": "Place in left_third or right_third safe zone when introducing a new concept, framework, or key metric.",
+  "tags": ["callout", "keyword", "emphasis", "explainer"],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": true,
+    "supports_3d": false
+  },
+  "recommended_sfx": ["pop_ui"],
+  "constraints": {
+    "min_duration_sec": 0.8,
+    "max_duration_sec": 7.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "required": ["headline"],
+    "properties": {
+      "headline": { "type": "string", "minLength": 1, "maxLength": 36, "default": "KEY INSIGHT" },
+      "subtitle": { "type": "string", "maxLength": 64, "default": "Modular AI Pipeline" },
+      "accent_color": { "type": "string", "default": "#6366f1" }
+    }
+  },
+  "preview_metadata": { "accent_color": "#6366f1", "icon": "sparkles" }
+}

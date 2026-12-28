@@ -1,0 +1,53 @@
+{
+  "id": "ec_idea_bulb",
+  "version": "1.0.0",
+  "name": "Eclipse: Idea Bulb (Behind Head)",
+  "category": "matting_depth",
+  "engine": "ffmpeg_cv",
+  "default_track": "behind_subject",
+  "ai_summary": "Dark dramatic cutout with real-color speaker and a vintage tungsten light bulb flickering ON above/behind their head.",
+  "ai_usage_guidelines": "Use on breakthrough moments, smart tips, 'idea', 'insight', or 'here is the trick' lines.",
+  "tags": [
+    "eclipse",
+    "behind_subject",
+    "idea",
+    "lightbulb",
+    "breakthrough",
+    "insight"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": true,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "eclipse_bulb"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.9,
+    "max_duration_sec": 8.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "small_line": {
+        "type": "string",
+        "default": "an"
+      },
+      "big_line": {
+        "type": "string",
+        "default": "idea"
+      },
+      "margin_label": {
+        "type": "string",
+        "default": "IDEA NO. 041"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#d30d0f",
+    "icon": "lightbulb"
+  }
+}

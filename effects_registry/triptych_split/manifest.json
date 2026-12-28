@@ -1,0 +1,52 @@
+{
+  "id": "triptych_split",
+  "name": "3-Column Vertical Triptych",
+  "category": "b_roll",
+  "engine": "ffmpeg_cv",
+  "default_track": "b_roll",
+  "ai_summary": "3-column vertical split screen revealing 3 panels side-by-side with crisp white dividers.",
+  "ai_usage_guidelines": "Signature lifestyle_vlog highlight montage for venue exteriors, food spreads, or multi-angle showcases.",
+  "tags": [
+    "lifestyle_vlog",
+    "triptych",
+    "split_screen",
+    "montage"
+  ],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "whoosh_soft"
+  ],
+  "constraints": {
+    "min_duration_sec": 1.0,
+    "max_duration_sec": 6.0,
+    "mutually_exclusive_categories": [
+      "camera"
+    ]
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "labels": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "default": [
+          "",
+          "",
+          ""
+        ]
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#38bdf8",
+    "icon": "columns-3"
+  },
+  "version": "1.0.0"
+}

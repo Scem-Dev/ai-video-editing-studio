@@ -1,0 +1,84 @@
+{
+  "id": "ec_slabs_reveal",
+  "version": "1.0.0",
+  "name": "Eclipse: Sliced Slabs Reveal",
+  "category": "stylistic",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "Dark Eclipse poster where a monochrome cutout is sliced into 8 horizontal slabs that slam together alternating left & right over a crimson disc.",
+  "ai_usage_guidelines": "Use for building systems, assembly, transformation, or step-by-step construction beats.",
+  "tags": [
+    "eclipse",
+    "slabs",
+    "slice",
+    "reveal",
+    "dark",
+    "moving_poster"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "eclipse_whoosh",
+    "eclipse_thump"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.4,
+    "max_duration_sec": 12.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "small_line": {
+        "type": "string",
+        "default": "built from"
+      },
+      "big_line": {
+        "type": "string",
+        "default": "pieces"
+      },
+      "art": {
+        "type": "string",
+        "enum": [
+          "auto",
+          "reel",
+          "bulb",
+          "helmet",
+          "watch_face",
+          "hourglass",
+          "chair",
+          "bust",
+          "saturn",
+          "tv",
+          "gramo",
+          "magnet",
+          "typew",
+          "bino",
+          "cine",
+          "chimp",
+          "diver",
+          "stone",
+          "eye0",
+          "eye1",
+          "panel",
+          "hand",
+          "buzz",
+          "sr71"
+        ],
+        "default": "bust"
+      },
+      "accent_hex": {
+        "type": "string",
+        "default": "#d30d0f"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#d30d0f",
+    "icon": "align-justify"
+  }
+}

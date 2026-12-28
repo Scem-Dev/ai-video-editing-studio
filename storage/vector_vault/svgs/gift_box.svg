@@ -1,0 +1,8 @@
+<svg viewBox="0 0 256 256">
+  <rect x="52" y="106" width="152" height="118" rx="14" fill="#PRIMARY#" stroke="#INK#" stroke-width="8"/>
+  <rect x="42" y="76" width="172" height="36" rx="10" fill="#ACCENT#" stroke="#INK#" stroke-width="8"/>
+  <rect x="114" y="76" width="28" height="148" fill="#SURFACE#" stroke="#INK#" stroke-width="6"/>
+  <ellipse cx="102" cy="58" rx="28" ry="18" fill="#SECONDARY#" stroke="#INK#" stroke-width="7" transform="rotate(-22 102 58)"/>
+  <ellipse cx="154" cy="58" rx="28" ry="18" fill="#SECONDARY#" stroke="#INK#" stroke-width="7" transform="rotate(22 154 58)"/>
+  <circle cx="128" cy="68" r="12" fill="#SURFACE#" stroke="#INK#" stroke-width="6"/>
+</svg>

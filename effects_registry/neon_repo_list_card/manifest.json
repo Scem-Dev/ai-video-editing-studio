@@ -1,0 +1,41 @@
+{
+  "id": "neon_repo_list_card",
+  "version": "1.0.0",
+  "name": "Neon Cyber-Lime Resource List Card",
+  "category": "ui_graphic",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "Stacked bold uppercase header with glowing Cyber-Lime highlight line, bouncing down-arrow, and staggered 01..10 monospace resource rows.",
+  "ai_usage_guidelines": "Use for recap lists, GitHub repos, tools, links-in-description callouts, or numbered takeaways.",
+  "tags": ["list", "repos", "links", "monospace", "cyber_lime", "recap", "hyperframes"],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": ["pop_subtle"],
+  "constraints": {
+    "min_duration_sec": 1.5,
+    "max_duration_sec": 15.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "headline": { "type": "string", "default": "ALL KEY POINTS" },
+      "highlight_line": { "type": "string", "default": "SUMMARY BELOW" },
+      "items": {
+        "type": "array",
+        "items": { "type": "string" },
+        "default": ["Hook Fast", "Crisp Cuts", "Glass Captions", "Smart B-Roll", "Clean Audio"]
+      },
+      "palette": {
+        "type": "string",
+        "enum": ["cyber_lime", "golden_glow", "electric_cyan", "hot_magenta", "coral_editorial", "violet_aurora"],
+        "default": "cyber_lime"
+      }
+    }
+  },
+  "preview_metadata": { "accent_color": "#a3e635", "icon": "list-ordered" }
+}

@@ -1,0 +1,52 @@
+{
+  "id": "ag_behind_head_badges",
+  "version": "1.0.0",
+  "name": "Agency: Behind-Head Diamond Badges",
+  "category": "matting_depth",
+  "engine": "ffmpeg_cv",
+  "default_track": "behind_subject",
+  "ai_summary": "Subtle studio wall dim with two rotated glowing crimson diamond badges spring-popping behind the speaker's shoulders.",
+  "ai_usage_guidelines": "Use for brand/company callouts, dual features, or authority introductions.",
+  "tags": [
+    "agency_pro",
+    "behind_subject",
+    "diamond_badge",
+    "brand",
+    "commercial"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": true,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "agency_ui_pop"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.9,
+    "max_duration_sec": 8.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "left_label": {
+        "type": "string",
+        "default": "BRAND"
+      },
+      "right_label": {
+        "type": "string",
+        "default": "GROWTH"
+      },
+      "accent_hex": {
+        "type": "string",
+        "default": "#E51A1A"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#e51a1a",
+    "icon": "award"
+  }
+}

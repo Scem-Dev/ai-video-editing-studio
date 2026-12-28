@@ -1,0 +1,66 @@
+{
+  "id": "ag_bg_swap_price_counters",
+  "version": "1.0.0",
+  "name": "Agency: Amber Wall + Rolling \u20b9",
+  "category": "matting_depth",
+  "engine": "ffmpeg_cv",
+  "default_track": "behind_subject",
+  "ai_summary": "Instantly swaps the wall behind the speaker to vibrant amber-gold while tilted dark pills with glowing red rolling \u20b9 price counters spin up.",
+  "ai_usage_guidelines": "Use for pricing reveals, budget comparisons, savings claims, or ROI numbers.",
+  "tags": [
+    "agency_pro",
+    "behind_subject",
+    "bg_swap",
+    "amber",
+    "price_counter",
+    "rupee"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": true,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "agency_counter_ticks",
+    "agency_whoosh_zoom"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.9,
+    "max_duration_sec": 8.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "left_amount": {
+        "type": "integer",
+        "default": 70000,
+        "minimum": 1,
+        "maximum": 99999999
+      },
+      "right_amount": {
+        "type": "integer",
+        "default": 100000,
+        "minimum": 1,
+        "maximum": 99999999
+      },
+      "currency": {
+        "type": "string",
+        "default": "\u20b9"
+      },
+      "wall_hex": {
+        "type": "string",
+        "default": "#F59E0B"
+      },
+      "accent_hex": {
+        "type": "string",
+        "default": "#E51A1A"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#f59e0b",
+    "icon": "indian-rupee"
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "id": "glass_checklist_card",
+  "name": "Glass Checklist Card",
+  "category": "ui_graphic",
+  "engine": "remotion_2d",
+  "default_track": "motion_graphics",
+  "ai_summary": "Frosted dark glass card with watermark number and staggered checklist pills (orange_dot, green_check, or red_strikethrough_x).",
+  "ai_usage_guidelines": "Ideal for bento_explainer numbered points, pros/cons, or red-strikethrough myths. Group all items of one point into a single card beat.",
+  "tags": [
+    "bento_explainer",
+    "checklist",
+    "glass",
+    "strikethrough",
+    "list"
+  ],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": true,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "pop_ui"
+  ],
+  "constraints": {
+    "min_duration_sec": 1.2,
+    "max_duration_sec": 15.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string",
+        "maxLength": 60,
+        "default": "KEY POINTS"
+      },
+      "badge_number": {
+        "type": "string",
+        "maxLength": 6,
+        "default": "01"
+      },
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "default": [
+          "Point 1",
+          "Point 2",
+          "Point 3"
+        ]
+      },
+      "item_style": {
+        "type": "string",
+        "enum": [
+          "green_check",
+          "orange_dot",
+          "red_strikethrough_x"
+        ],
+        "default": "green_check"
+      },
+      "accent_color": {
+        "type": "string",
+        "default": "#f59e0b"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#f59e0b",
+    "icon": "list-checks"
+  },
+  "version": "1.0.0"
+}

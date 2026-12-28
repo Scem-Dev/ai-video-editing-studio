@@ -1,0 +1,54 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+backend/.venv/
+.pytest_cache/
+*.egg-info/
+.mypy_cache/
+.ruff_cache/
+
+# Node / Next.js / Remotion
+node_modules/
+frontend/.next/
+frontend/out/
+renderer/build/
+renderer/out/
+*.tsbuildinfo
+
+# Environment & Secrets
+.env
+.env.local
+backend/.env
+frontend/.env.local
+
+# Local Database & Runtime Media Storage
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3
+storage/api_usage.jsonl
+storage/palette_usage_history.json
+storage/transcript_cache/
+storage/diagnostics/
+storage/learned_skills/
+storage/projects/*
+!storage/projects/.gitkeep
+storage/stock_cache/*
+!storage/stock_cache/.gitkeep
+storage/local_stock/*
+!storage/local_stock/.gitkeep
+storage/sfx_music/*
+!storage/sfx_music/.gitkeep
+storage/3d_assets/*
+!storage/3d_assets/.gitkeep
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

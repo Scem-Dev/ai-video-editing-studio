@@ -1,0 +1,33 @@
+{
+  "id": "giant_caption",
+  "version": "1.0.0",
+  "name": "Giant Caption",
+  "category": "typography",
+  "engine": "remotion_2d",
+  "default_track": "captions",
+  "ai_summary": "Full-screen high-impact giant word slam caption for dramatic 1-3 word hooks or punchlines.",
+  "ai_usage_guidelines": "Use briefly (0.5s-1.8s) on bold claims, big numbers, or emotional hooks. Pair with a pop or slam SFX.",
+  "tags": ["typography", "giant_text", "hook", "viral", "punchline"],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": ["stamp_slam"],
+  "constraints": {
+    "min_duration_sec": 0.4,
+    "max_duration_sec": 3.5,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "required": ["text"],
+    "properties": {
+      "text": { "type": "string", "minLength": 1, "maxLength": 28, "default": "GAME CHANGER" },
+      "accent_color": { "type": "string", "default": "#facc15" },
+      "backdrop_dim": { "type": "number", "minimum": 0.0, "maximum": 0.85, "default": 0.45 }
+    }
+  },
+  "preview_metadata": { "accent_color": "#eab308", "icon": "type" }
+}

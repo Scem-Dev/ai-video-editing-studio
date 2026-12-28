@@ -1,0 +1,52 @@
+{
+  "id": "ge_kinetic_doc",
+  "version": "1.0.0",
+  "name": "Ghost: Kinetic Doc",
+  "category": "typography",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "High-contrast black-and-white archive documentary card with single crimson red accent bar.",
+  "ai_usage_guidelines": "Use for serious documentary facts, historical dates, or dramatic investigative hooks.",
+  "tags": [
+    "ghost_editor",
+    "kinetic_doc",
+    "documentary",
+    "archive",
+    "red_accent"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "deep_boom"
+  ],
+  "constraints": {
+    "min_duration_sec": 1.0,
+    "max_duration_sec": 10.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "year_stamp": {
+        "type": "string",
+        "default": "2026"
+      },
+      "big_word": {
+        "type": "string",
+        "default": "ARCHIVE"
+      },
+      "subtitle": {
+        "type": "string",
+        "default": "documented in black & white"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#d63a2f",
+    "icon": "film"
+  }
+}

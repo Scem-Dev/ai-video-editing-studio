@@ -1,0 +1,81 @@
+{
+  "id": "split_broll_header",
+  "name": "Split B-Roll Header",
+  "category": "b_roll",
+  "engine": "ffmpeg_cv",
+  "default_track": "b_roll",
+  "ai_summary": "Top 42% B-roll split header with soft feathered gradient edge blending smoothly into the speaker below.",
+  "ai_usage_guidelines": "Signature commercial_matting opening hook or scene context header while keeping speaker visible in lower half.",
+  "tags": [
+    "commercial_matting",
+    "b_roll",
+    "split_screen",
+    "header",
+    "reels"
+  ],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "whoosh_soft"
+  ],
+  "constraints": {
+    "min_duration_sec": 1.2,
+    "max_duration_sec": 10.0,
+    "mutually_exclusive_categories": [
+      "camera"
+    ]
+  },
+  "parameters_schema": {
+    "type": "object",
+    "required": [
+      "search_keywords"
+    ],
+    "properties": {
+      "search_keywords": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 140,
+        "default": "festive fireworks celebration"
+      },
+      "ai_prompt": {
+        "type": "string",
+        "maxLength": 400,
+        "default": ""
+      },
+      "headline": {
+        "type": "string",
+        "maxLength": 60,
+        "default": ""
+      },
+      "subtitle": {
+        "type": "string",
+        "maxLength": 80,
+        "default": ""
+      },
+      "accent_color": {
+        "type": "string",
+        "default": "#FDE047"
+      },
+      "show_progress_bar": {
+        "type": "boolean",
+        "default": true
+      },
+      "light_leak_exit": {
+        "type": "boolean",
+        "default": true
+      },
+      "resolved_path": {
+        "type": "string"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#22c55e",
+    "icon": "panel-top"
+  },
+  "version": "1.0.0"
+}

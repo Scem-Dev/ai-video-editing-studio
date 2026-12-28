@@ -1,0 +1,47 @@
+{
+  "id": "moody",
+  "version": "1.0.0",
+  "name": "Moody",
+  "category": "stylistic",
+  "engine": "ffmpeg_cv",
+  "default_track": "video_fx",
+  "ai_summary": "Cinematic low-key moody color grade with teal/amber split tone, vignette, and 35mm film grain.",
+  "ai_usage_guidelines": "Use during serious reflections, cautionary tales, or cinematic storytelling passages.",
+  "tags": [
+    "color_grade",
+    "moody",
+    "cinematic",
+    "film_grain",
+    "vignette"
+  ],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [],
+  "constraints": {
+    "min_duration_sec": 0.6,
+    "max_duration_sec": 10.0,
+    "mutually_exclusive_categories": [
+      "b_roll"
+    ]
+  },
+  "parameters_schema": {
+    "type": "object",
+    "required": [],
+    "properties": {
+      "intensity": {
+        "type": "number",
+        "minimum": 0.2,
+        "maximum": 1.0,
+        "default": 0.75
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#64748b",
+    "icon": "film"
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "id": "ge_whiteboard",
+  "version": "1.0.0",
+  "name": "Ghost: Whiteboard",
+  "category": "ui_graphic",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "Split-top dry-erase marker board with progressive ink bullets, moving marker tip, and yellow-swept pill.",
+  "ai_usage_guidelines": "Use for teaching frameworks, step breakdowns, and educational explanations.",
+  "tags": [
+    "ghost_editor",
+    "whiteboard",
+    "explainer",
+    "teaching",
+    "marker"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "marker_scribble"
+  ],
+  "constraints": {
+    "min_duration_sec": 1.0,
+    "max_duration_sec": 10.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "heading": {
+        "type": "string",
+        "default": "How It Works"
+      },
+      "items": {
+        "type": "string",
+        "default": "1. Hook|2. Proof|3. Payoff"
+      },
+      "seam_caption": {
+        "type": "string",
+        "default": "Drawn live on the board"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#2563eb",
+    "icon": "edit-3"
+  }
+}

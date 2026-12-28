@@ -1,0 +1,44 @@
+{
+  "id": "gy_side_panels_outro",
+  "name": "Gym: Side Panels / Isolation Outro",
+  "category": "matting_depth",
+  "engine": "ffmpeg_cv",
+  "version": "1.0.0",
+  "description": "Symmetrical high-contrast B&W side panels squeezing in from left & right edges behind the speaker, or a dramatic black cinema shutter closing top-and-bottom for a solo isolation outro.",
+  "ai_summary": "Symmetrical high-contrast B&W side panels squeezing in from left & right edges behind the speaker, or a dramatic black cinema shutter closing top-and-bottom for a solo isolation outro.",
+  "ai_usage_guidelines": "Use on energetic beat drops, emphasis hooks, or kinetic transitions in Gym / Hype Edits mode.",
+  "default_track": "behind_subject",
+  "supported_orientations": [
+    "portrait",
+    "landscape",
+    "square"
+  ],
+  "tags": [
+    "gym",
+    "hype",
+    "behind_subject",
+    "panels",
+    "outro"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.4,
+    "max_duration_sec": 8.0,
+    "avoid_face_overlap": false,
+    "requires_subject_mask": true
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "mode": {
+        "type": "string",
+        "enum": [
+          "panels",
+          "outro"
+        ],
+        "default": "panels"
+      }
+    },
+    "additionalProperties": false
+  },
+  "default_sfx": "vl_shutter_2"
+}

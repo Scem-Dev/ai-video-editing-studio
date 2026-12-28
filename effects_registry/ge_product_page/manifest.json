@@ -1,0 +1,52 @@
+{
+  "id": "ge_product_page",
+  "version": "1.0.0",
+  "name": "Ghost: Product Page",
+  "category": "ui_graphic",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "Crisp white SaaS/product review page card with iOS grey pill, hairline schematic, and spec line.",
+  "ai_usage_guidelines": "Use for product reviews, car/gadget specs, tool showcases, and feature highlights.",
+  "tags": [
+    "ghost_editor",
+    "product_page",
+    "review",
+    "specs",
+    "minimal"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "click_soft"
+  ],
+  "constraints": {
+    "min_duration_sec": 1.0,
+    "max_duration_sec": 10.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "pill_word": {
+        "type": "string",
+        "default": "REVIEW"
+      },
+      "product_name": {
+        "type": "string",
+        "default": "Studio Pro"
+      },
+      "spec_line": {
+        "type": "string",
+        "default": "50% Lower Cost \u00b7 Local Render"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#181519",
+    "icon": "box"
+  }
+}

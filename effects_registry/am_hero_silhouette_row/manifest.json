@@ -1,0 +1,46 @@
+{
+  "id": "am_hero_silhouette_row",
+  "name": "Amethyst: Violet Hero Silhouette Row",
+  "category": "stylistic",
+  "engine": "ffmpeg_cv",
+  "version": "1.0.0",
+  "description": "Five CC0 human portrait silhouettes rising from the bottom with the center hero illuminated in luminous Amethyst violet gradient beneath a giant condensed Bodoni display headline.",
+  "ai_summary": "Five CC0 human portrait silhouettes rising from the bottom with the center hero illuminated in luminous Amethyst violet gradient beneath a giant condensed Bodoni display headline.",
+  "ai_usage_guidelines": "Use during key punchline, hook, or transition beats matching the Amethyst Glass lavender aesthetic.",
+  "default_track": "motion_graphics",
+  "supported_orientations": [
+    "portrait",
+    "landscape",
+    "square"
+  ],
+  "tags": [
+    "amethyst",
+    "silhouettes",
+    "stand_out",
+    "hero",
+    "poster"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.4,
+    "max_duration_sec": 8.0,
+    "avoid_face_overlap": false,
+    "requires_subject_mask": false
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "kicker": {
+        "type": "string",
+        "default": "you can make any style",
+        "maxLength": 42
+      },
+      "display_word": {
+        "type": "string",
+        "default": "YOURS",
+        "maxLength": 14
+      }
+    },
+    "additionalProperties": false
+  },
+  "default_sfx": "am_air_bloom"
+}

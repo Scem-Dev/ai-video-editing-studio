@@ -1,0 +1,49 @@
+{
+  "id": "crt_glitch_scan",
+  "version": "1.0.0",
+  "name": "CRT Glitch Scan",
+  "category": "stylistic",
+  "engine": "ffmpeg_cv",
+  "default_track": "video_fx",
+  "ai_summary": "Retro CRT horizontal scanlines paired with RGB chromatic aberration glitch shift.",
+  "ai_usage_guidelines": "Use briefly (0.4s-1.2s) on tech errors, warnings, or edgy cyber transitions.",
+  "tags": [
+    "glitch",
+    "crt",
+    "rgb",
+    "retro",
+    "error"
+  ],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "glitch_zap"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.3,
+    "max_duration_sec": 2.5,
+    "mutually_exclusive_categories": [
+      "b_roll"
+    ]
+  },
+  "parameters_schema": {
+    "type": "object",
+    "required": [],
+    "properties": {
+      "rgb_shift_px": {
+        "type": "integer",
+        "minimum": 2,
+        "maximum": 24,
+        "default": 8
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#22d3ee",
+    "icon": "tv"
+  }
+}

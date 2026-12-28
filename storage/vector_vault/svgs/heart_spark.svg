@@ -1,0 +1,6 @@
+<svg viewBox="0 0 256 256">
+  <path d="M128 220 C128 220 34 156 34 94 C34 56 64 34 96 34 C114 34 124 44 128 54 C132 44 142 34 160 34 C192 34 222 56 222 94 C222 156 128 220 128 220 Z" fill="#ACCENT#" stroke="#INK#" stroke-width="8"/>
+  <ellipse cx="86" cy="84" rx="16" ry="24" fill="#SURFACE#" fill-opacity="0.45" transform="rotate(-30 86 84)"/>
+  <circle cx="204" cy="46" r="10" fill="#PRIMARY#"/>
+  <circle cx="52" cy="186" r="8" fill="#SECONDARY#"/>
+</svg>

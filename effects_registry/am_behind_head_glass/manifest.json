@@ -1,0 +1,58 @@
+{
+  "id": "am_behind_head_glass",
+  "name": "Amethyst: Behind-Head Lavender & Glass",
+  "category": "matting_depth",
+  "engine": "ffmpeg_cv",
+  "version": "1.0.0",
+  "description": "Real-color speaker foreground cut-out standing over the lavender dashed-grid page with a floating 3D violet-glass crystal/gem behind the head, bold Bodoni title above, and blurred petal in front.",
+  "ai_summary": "Real-color speaker foreground cut-out standing over the lavender dashed-grid page with a floating 3D violet-glass crystal/gem behind the head, bold Bodoni title above, and blurred petal in front.",
+  "ai_usage_guidelines": "Use during key punchline, hook, or transition beats matching the Amethyst Glass lavender aesthetic.",
+  "default_track": "behind_subject",
+  "supported_orientations": [
+    "portrait",
+    "landscape",
+    "square"
+  ],
+  "tags": [
+    "amethyst",
+    "behind_subject",
+    "matting",
+    "3d_glass",
+    "speaker"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.4,
+    "max_duration_sec": 8.0,
+    "avoid_face_overlap": false,
+    "requires_subject_mask": true
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "kicker": {
+        "type": "string",
+        "default": "built right",
+        "maxLength": 36
+      },
+      "display_word": {
+        "type": "string",
+        "default": "BEHIND",
+        "maxLength": 14
+      },
+      "glass_object": {
+        "type": "string",
+        "enum": [
+          "crystal",
+          "gem",
+          "crown",
+          "play",
+          "link",
+          "zero"
+        ],
+        "default": "crystal"
+      }
+    },
+    "additionalProperties": false
+  },
+  "default_sfx": "am_air_bloom"
+}

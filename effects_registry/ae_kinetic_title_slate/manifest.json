@@ -1,0 +1,32 @@
+{
+  "id": "ae_kinetic_title_slate",
+  "version": "1.0.0",
+  "name": "AE Motion: Kinetic Title Slate",
+  "category": "ui_graphic",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "Full-screen After Effects kinetic typography slate with moving grid, glowing palette mesh, kicker pill, staggered headline reveal, and clean subtitle zone (zero cutout artifacts).",
+  "ai_usage_guidelines": "Use for punchy key takeaways, hooks, or section openers—especially when speaker/background separation is low or a chair sits behind the head.",
+  "tags": ["after_effects", "fullscreen", "kinetic_typography", "title_slate", "no_cutout", "motion_graphics"],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": ["agency_swoosh_cut", "agency_riser_hit"],
+  "constraints": {
+    "min_duration_sec": 1.2,
+    "max_duration_sec": 7.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "kicker": { "type": "string", "default": "KEY INSIGHT" },
+      "headline": { "type": "string", "default": "LEVEL UP YOUR SYSTEM" },
+      "subtitle": { "type": "string", "default": "" }
+    },
+    "additionalProperties": true
+  }
+}

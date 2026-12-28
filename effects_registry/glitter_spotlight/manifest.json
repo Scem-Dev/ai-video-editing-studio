@@ -1,0 +1,57 @@
+{
+  "id": "glitter_spotlight",
+  "version": "1.0.0",
+  "name": "Glitter Spotlight",
+  "category": "stylistic",
+  "engine": "ffmpeg_cv",
+  "default_track": "video_fx",
+  "ai_summary": "Radial spotlight dimming surrounding frame with subtle shimmering glitter and bokeh sparkles.",
+  "ai_usage_guidelines": "Use for glamorous reveals, prize moments, or dramatic spotlight emphasis.",
+  "tags": [
+    "spotlight",
+    "glitter",
+    "sparkle",
+    "lighting",
+    "focus"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "cash_chime"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.6,
+    "max_duration_sec": 10.0,
+    "mutually_exclusive_categories": [
+      "b_roll"
+    ]
+  },
+  "parameters_schema": {
+    "type": "object",
+    "required": [],
+    "properties": {
+      "focal_x": {
+        "type": "number",
+        "default": 0.5
+      },
+      "focal_y": {
+        "type": "number",
+        "default": 0.42
+      },
+      "dim_strength": {
+        "type": "number",
+        "minimum": 0.2,
+        "maximum": 0.85,
+        "default": 0.6
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#fde047",
+    "icon": "sparkles"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "id": "backdrop_word",
+  "version": "1.0.0",
+  "name": "Backdrop Word",
+  "category": "matting_depth",
+  "engine": "ffmpeg_cv",
+  "default_track": "behind_subject",
+  "ai_summary": "Places massive high-impact typography layered behind the foreground speaker silhouette.",
+  "ai_usage_guidelines": "Use on 1-2 word dramatic hooks or chapter titles. Requires clear subject separation from background.",
+  "tags": ["typography", "depth", "matting", "behind_subject", "hook"],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": true,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": ["whoosh_soft"],
+  "constraints": {
+    "min_duration_sec": 0.6,
+    "max_duration_sec": 6.0,
+    "mutually_exclusive_categories": ["b_roll"]
+  },
+  "parameters_schema": {
+    "type": "object",
+    "required": ["text"],
+    "properties": {
+      "text": { "type": "string", "minLength": 1, "maxLength": 24, "default": "FOCUS" },
+      "text_color": { "type": "string", "default": "#f8fafc" },
+      "y_norm": { "type": "number", "minimum": 0.15, "maximum": 0.75, "default": 0.34 },
+      "opacity": { "type": "number", "minimum": 0.3, "maximum": 1.0, "default": 0.92 }
+    }
+  },
+  "preview_metadata": { "accent_color": "#a855f7", "icon": "layers" }
+}

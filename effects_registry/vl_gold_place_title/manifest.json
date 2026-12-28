@@ -1,0 +1,63 @@
+{
+  "id": "vl_gold_place_title",
+  "version": "1.0.0",
+  "name": "Vlog: Tall Gold Place Name",
+  "category": "matting_depth",
+  "engine": "ffmpeg_cv",
+  "default_track": "behind_subject",
+  "ai_summary": "Ultra-tall squeezed gold Bodoni Moda serif place/topic title blinking on behind the subject with warm film grade & smooth left-to-right car-pass wipe exit.",
+  "ai_usage_guidelines": "Use on the beat drop for travel locations, cities, events, or dramatic chapter titles.",
+  "tags": [
+    "vlog_edits",
+    "gold_title",
+    "bodoni",
+    "behind_subject",
+    "travel",
+    "cinematic"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": true,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "vl_sub",
+    "vl_shutter_1"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.4,
+    "max_duration_sec": 12.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "place_name": {
+        "type": "string",
+        "default": "SINGAPORE"
+      },
+      "gold_hex": {
+        "type": "string",
+        "default": "#f6b808"
+      },
+      "behind_subject": {
+        "type": "boolean",
+        "default": true
+      },
+      "exit_mode": {
+        "type": "string",
+        "enum": [
+          "wipe",
+          "fade",
+          "cut"
+        ],
+        "default": "wipe"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#f6b808",
+    "icon": "map-pin"
+  }
+}

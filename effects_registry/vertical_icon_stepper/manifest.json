@@ -1,0 +1,61 @@
+{
+  "id": "vertical_icon_stepper",
+  "name": "Vertical Icon Stepper",
+  "category": "ui_graphic",
+  "engine": "remotion_2d",
+  "default_track": "motion_graphics",
+  "ai_summary": "Full-screen rich burgundy/gradient backdrop with 2-4 glowing circular badges connected vertically revealing in sequence.",
+  "ai_usage_guidelines": "Signature commercial_matting effect when enumerating 2-4 categories, industries, or sequential steps.",
+  "tags": [
+    "commercial_matting",
+    "stepper",
+    "icons",
+    "categories",
+    "list"
+  ],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "pop_ui"
+  ],
+  "constraints": {
+    "min_duration_sec": 1.5,
+    "max_duration_sec": 10.0,
+    "mutually_exclusive_categories": [
+      "b_roll"
+    ]
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "steps": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "default": [
+          "Step 1",
+          "Step 2",
+          "Step 3"
+        ]
+      },
+      "bg_color": {
+        "type": "string",
+        "default": "#5b0b0b"
+      },
+      "accent_color": {
+        "type": "string",
+        "default": "#facc15"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#facc15",
+    "icon": "list-ordered"
+  },
+  "version": "1.0.0"
+}

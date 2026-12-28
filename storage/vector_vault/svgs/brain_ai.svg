@@ -1,0 +1,10 @@
+<svg viewBox="0 0 256 256">
+  <circle cx="96" cy="96" r="42" fill="#PRIMARY#" stroke="#INK#" stroke-width="8"/>
+  <circle cx="160" cy="96" r="42" fill="#SECONDARY#" stroke="#INK#" stroke-width="8"/>
+  <circle cx="88" cy="150" r="38" fill="#PRIMARY#" stroke="#INK#" stroke-width="8"/>
+  <circle cx="168" cy="150" r="38" fill="#SECONDARY#" stroke="#INK#" stroke-width="8"/>
+  <line x1="128" y1="54" x2="128" y2="196" stroke="#INK#" stroke-width="8"/>
+  <circle cx="96" cy="112" r="10" fill="#SURFACE#"/>
+  <circle cx="160" cy="112" r="10" fill="#SURFACE#"/>
+  <circle cx="128" cy="144" r="14" fill="#ACCENT#" stroke="#INK#" stroke-width="6"/>
+</svg>

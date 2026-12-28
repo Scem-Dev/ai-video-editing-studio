@@ -1,0 +1,52 @@
+{
+  "id": "ge_swiss_grid",
+  "version": "1.0.0",
+  "name": "Ghost: Swiss Grid",
+  "category": "typography",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "Strict 6-column International Typographic Style poster with hairline guides and single Swiss signal red block.",
+  "ai_usage_guidelines": "Use for bold design statements, chapter cards, and ultra-clean minimalist authority edits.",
+  "tags": [
+    "ghost_editor",
+    "swiss_grid",
+    "poster",
+    "typography",
+    "minimal"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "click_soft"
+  ],
+  "constraints": {
+    "min_duration_sec": 1.0,
+    "max_duration_sec": 10.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "chapter": {
+        "type": "string",
+        "default": "01"
+      },
+      "signal_note": {
+        "type": "string",
+        "default": "ON GRID"
+      },
+      "headline": {
+        "type": "string",
+        "default": "Order creates clarity"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#e30613",
+    "icon": "grid"
+  }
+}

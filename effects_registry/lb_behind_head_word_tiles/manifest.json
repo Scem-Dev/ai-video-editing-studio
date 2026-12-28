@@ -1,0 +1,53 @@
+{
+  "id": "lb_behind_head_word_tiles",
+  "version": "1.0.0",
+  "name": "Lightbox: Behind-Head Word & Tiles",
+  "category": "matting_depth",
+  "engine": "ffmpeg_cv",
+  "default_track": "behind_subject",
+  "ai_summary": "Keeps real-color speaker in foreground while a giant bold white word rises behind their hair and a scrolling row of rounded video tiles glides behind their head.",
+  "ai_usage_guidelines": "Use for punchy single-word emphasis or showcasing portfolio/clip depth behind the presenter.",
+  "tags": [
+    "lightbox",
+    "behind_subject",
+    "big_word",
+    "tiles",
+    "facecam"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": true,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "whoosh_soft"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.4,
+    "max_duration_sec": 12.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "word": {
+        "type": "string",
+        "default": "SHOW"
+      },
+      "mode": {
+        "type": "string",
+        "enum": [
+          "word_and_tiles",
+          "word",
+          "tiles"
+        ],
+        "default": "word_and_tiles"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#f0352b",
+    "icon": "layout-grid"
+  }
+}

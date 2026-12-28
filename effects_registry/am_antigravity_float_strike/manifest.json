@@ -1,0 +1,64 @@
+{
+  "id": "am_antigravity_float_strike",
+  "name": "Amethyst: Anti-Gravity Float / Strike",
+  "category": "stylistic",
+  "engine": "ffmpeg_cv",
+  "version": "1.0.0",
+  "description": "Zero-gravity upward drift of 6 translucent 3D violet-glass objects at layered depth-of-field blurs, or a bold crimson diagonal slash striking through a single glass card/link for negation hooks.",
+  "ai_summary": "Zero-gravity upward drift of 6 translucent 3D violet-glass objects at layered depth-of-field blurs, or a bold crimson diagonal slash striking through a single glass card/link for negation hooks.",
+  "ai_usage_guidelines": "Use during key punchline, hook, or transition beats matching the Amethyst Glass lavender aesthetic.",
+  "default_track": "motion_graphics",
+  "supported_orientations": [
+    "portrait",
+    "landscape",
+    "square"
+  ],
+  "tags": [
+    "amethyst",
+    "antigravity",
+    "3d_glass",
+    "negation",
+    "strike"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.4,
+    "max_duration_sec": 8.0,
+    "avoid_face_overlap": false,
+    "requires_subject_mask": false
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "mode": {
+        "type": "string",
+        "enum": [
+          "float",
+          "strike"
+        ],
+        "default": "float"
+      },
+      "kicker": {
+        "type": "string",
+        "default": "effortless",
+        "maxLength": 36
+      },
+      "display_word": {
+        "type": "string",
+        "default": "ANTIGRAVITY",
+        "maxLength": 16
+      },
+      "glass_object": {
+        "type": "string",
+        "enum": [
+          "card",
+          "link",
+          "zero",
+          "crown"
+        ],
+        "default": "card"
+      }
+    },
+    "additionalProperties": false
+  },
+  "default_sfx": "am_shimmer"
+}

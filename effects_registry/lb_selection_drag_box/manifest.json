@@ -1,0 +1,53 @@
+{
+  "id": "lb_selection_drag_box",
+  "version": "1.0.0",
+  "name": "Lightbox: Selection Drag Box",
+  "category": "typography",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "Sunlit spotlight editorial scene where ghost grey text turns jet-black as an I-beam selection box drags across the phrase, finished with a hand-drawn red pen circle.",
+  "ai_usage_guidelines": "Use to spotlight one critical concept, rule, or takeaway phrase.",
+  "tags": [
+    "lightbox",
+    "selection_box",
+    "pen_circle",
+    "spotlight",
+    "typography"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "agency_keyboard_type",
+    "lb_pen"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.4,
+    "max_duration_sec": 12.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "kicker": {
+        "type": "string",
+        "default": "focus on the"
+      },
+      "phrase": {
+        "type": "string",
+        "default": "key moment"
+      },
+      "accent_hex": {
+        "type": "string",
+        "default": "#f0352b"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#f0352b",
+    "icon": "highlighter"
+  }
+}

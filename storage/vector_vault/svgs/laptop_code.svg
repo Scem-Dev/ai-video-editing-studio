@@ -1,0 +1,8 @@
+<svg viewBox="0 0 256 256">
+  <rect x="46" y="48" width="164" height="118" rx="14" fill="#INK#"/>
+  <rect x="58" y="60" width="140" height="94" rx="6" fill="#SURFACE#"/>
+  <rect x="72" y="76" width="64" height="18" rx="5" fill="#PRIMARY#"/>
+  <rect x="72" y="104" width="110" height="14" rx="5" fill="#SECONDARY#"/>
+  <rect x="72" y="126" width="84" height="14" rx="5" fill="#ACCENT#"/>
+  <polygon points="26,174 230,174 242,198 14,198" fill="#SECONDARY#" stroke="#INK#" stroke-width="7"/>
+</svg>

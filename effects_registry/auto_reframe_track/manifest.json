@@ -1,0 +1,47 @@
+{
+  "id": "auto_reframe_track",
+  "version": "1.0.0",
+  "name": "Auto Reframe Track",
+  "category": "camera",
+  "engine": "ffmpeg_cv",
+  "default_track": "video_fx",
+  "ai_summary": "Dynamic subject-following camera pan/crop keeping the speaker smoothly framed.",
+  "ai_usage_guidelines": "Use when the speaker moves horizontally across the frame or for dynamic vertical reframing.",
+  "tags": [
+    "tracking",
+    "reframe",
+    "pan",
+    "camera",
+    "subject"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [],
+  "constraints": {
+    "min_duration_sec": 0.6,
+    "max_duration_sec": 10.0,
+    "mutually_exclusive_categories": [
+      "b_roll"
+    ]
+  },
+  "parameters_schema": {
+    "type": "object",
+    "required": [],
+    "properties": {
+      "zoom_level": {
+        "type": "number",
+        "minimum": 1.08,
+        "maximum": 1.5,
+        "default": 1.22
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#06b6d4",
+    "icon": "crop"
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "id": "ec_tv_eye_screen",
+  "version": "1.0.0",
+  "name": "Eclipse: Vintage TV Scanned Eye",
+  "category": "stylistic",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "Light Eclipse poster with vintage CRT television, moving/blinking scanned eye, glowing red iris, CRT scanlines & jumping white corner square.",
+  "ai_usage_guidelines": "Use for attention, watching, media, audience, or 'something new on screen' lines.",
+  "tags": [
+    "eclipse",
+    "tv",
+    "eye",
+    "crt",
+    "moving_poster",
+    "editorial"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "eclipse_whoosh",
+    "eclipse_thump"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.4,
+    "max_duration_sec": 12.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "small_line": {
+        "type": "string",
+        "default": "there's something"
+      },
+      "big_line": {
+        "type": "string",
+        "default": "new"
+      },
+      "margin_label": {
+        "type": "string",
+        "default": "CHANNEL \u00b7 04"
+      },
+      "accent_hex": {
+        "type": "string",
+        "default": "#d30d0f"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#d30d0f",
+    "icon": "tv"
+  }
+}

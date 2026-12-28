@@ -1,0 +1,41 @@
+{
+  "id": "ae_signal_flow_diagram",
+  "version": "1.0.0",
+  "name": "AE Motion: Animated Signal & Process Flow Diagram",
+  "category": "ui_graphic",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "After Effects animated 3-4 node system/process flow diagram with custom vector icons (mic, AI chip, AC, window, radar, screen, car, check) and travelling signal pulses. Supports 'hud_overlay' (non-blocking top HUD over live product/screen demos!) and 'fullscreen' modes.",
+  "ai_usage_guidelines": "IDEAL for audio-silence / live product demonstration gaps or explaining how a feature works behind the scenes (e.g. VOICE MIC -> AI ENGINE -> CAR SYSTEM -> AC ON, or SENSOR -> ADAS AI -> SAFE BRAKE). Use layout='hud_overlay' during live screen/product demos so the real demo stays visible underneath; use layout='fullscreen' during conceptual explainers.",
+  "tags": ["after_effects", "signal_flow", "diagram", "process", "demo_gap", "hud", "no_cutout", "motion_graphics"],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": ["agency_ui_pop", "agency_whoosh_zoom"],
+  "constraints": {
+    "min_duration_sec": 1.4,
+    "max_duration_sec": 9.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "headline": { "type": "string", "default": "" },
+      "layout": { "type": "string", "enum": ["hud_overlay", "fullscreen"], "default": "hud_overlay" },
+      "nodes": {
+        "type": "array",
+        "items": { "type": "string" },
+        "default": []
+      },
+      "icons": {
+        "type": "array",
+        "items": { "type": "string" },
+        "default": []
+      }
+    },
+    "additionalProperties": true
+  }
+}

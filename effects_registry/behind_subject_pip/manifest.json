@@ -1,0 +1,56 @@
+{
+  "id": "behind_subject_pip",
+  "name": "Behind-Subject Shoulder PiP",
+  "category": "matting_depth",
+  "engine": "ffmpeg_cv",
+  "default_track": "behind_subject",
+  "ai_summary": "Pops 1-2 stylized highlight cards behind the speaker's left and right shoulders with spring entrance.",
+  "ai_usage_guidelines": "Ideal for lifestyle_vlog or viral_retention when contrasting two things over the speaker's shoulders.",
+  "tags": [
+    "lifestyle_vlog",
+    "viral_retention",
+    "behind_subject",
+    "matting",
+    "pip"
+  ],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": true,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "pop_ui"
+  ],
+  "constraints": {
+    "min_duration_sec": 1.0,
+    "max_duration_sec": 8.0,
+    "mutually_exclusive_categories": [
+      "b_roll"
+    ]
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "left_label": {
+        "type": "string",
+        "maxLength": 28,
+        "default": "HIGHLIGHT"
+      },
+      "right_label": {
+        "type": "string",
+        "maxLength": 28,
+        "default": ""
+      },
+      "accent_color": {
+        "type": "string",
+        "default": "#f59e0b"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#f59e0b",
+    "icon": "picture-in-picture"
+  },
+  "version": "1.0.0"
+}

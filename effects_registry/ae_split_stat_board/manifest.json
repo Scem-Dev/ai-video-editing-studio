@@ -1,0 +1,33 @@
+{
+  "id": "ae_split_stat_board",
+  "version": "1.0.0",
+  "name": "AE Motion: Bento Stat & Meter Board",
+  "category": "ui_graphic",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "Full-screen After Effects 2-panel Bento infographic with spring-counted hero numeral, insight headline card, and animated progress gauge (zero cutout).",
+  "ai_usage_guidelines": "Use when the speaker cites a percentage, currency amount, multiplier, or metric—especially when background separation is low.",
+  "tags": ["after_effects", "fullscreen", "bento", "stat_board", "numbers", "no_cutout", "motion_graphics"],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": ["agency_cash_snap", "pop_up"],
+  "constraints": {
+    "min_duration_sec": 1.2,
+    "max_duration_sec": 7.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "stat_value": { "type": "string", "default": "3X" },
+      "headline": { "type": "string", "default": "KEY METRIC" },
+      "subtitle": { "type": "string", "default": "PROVEN RESULT" },
+      "percent": { "type": "number", "default": 86 }
+    },
+    "additionalProperties": true
+  }
+}

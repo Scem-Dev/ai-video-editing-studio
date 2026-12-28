@@ -1,0 +1,56 @@
+{
+  "id": "pull_back_reveal",
+  "version": "1.0.0",
+  "name": "Pull Back Reveal",
+  "category": "camera",
+  "engine": "ffmpeg_cv",
+  "default_track": "video_fx",
+  "ai_summary": "Starts tightly zoomed on a focal detail and pulls back smoothly to reveal the full studio frame.",
+  "ai_usage_guidelines": "Use at chapter openings or visual punchline reveals.",
+  "tags": [
+    "camera",
+    "reveal",
+    "zoom_out",
+    "cinematic"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "whoosh_soft"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.6,
+    "max_duration_sec": 10.0,
+    "mutually_exclusive_categories": [
+      "b_roll"
+    ]
+  },
+  "parameters_schema": {
+    "type": "object",
+    "required": [],
+    "properties": {
+      "start_zoom": {
+        "type": "number",
+        "minimum": 1.2,
+        "maximum": 2.4,
+        "default": 1.75
+      },
+      "focal_x": {
+        "type": "number",
+        "default": 0.5
+      },
+      "focal_y": {
+        "type": "number",
+        "default": 0.45
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#0ea5e9",
+    "icon": "minimize-2"
+  }
+}

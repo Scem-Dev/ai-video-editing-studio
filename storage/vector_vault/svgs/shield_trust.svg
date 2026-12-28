@@ -1,0 +1,5 @@
+<svg viewBox="0 0 256 256">
+  <path d="M128 24 L208 58 L208 128 C208 182 172 216 128 234 C84 216 48 182 48 128 L48 58 Z" fill="#SECONDARY#" stroke="#INK#" stroke-width="9"/>
+  <path d="M128 44 L188 70 L188 126 C188 168 160 196 128 212 Z" fill="#PRIMARY#" fill-opacity="0.35"/>
+  <path d="M90 130 L118 158 L170 98" fill="none" stroke="#SURFACE#" stroke-width="16"/>
+</svg>

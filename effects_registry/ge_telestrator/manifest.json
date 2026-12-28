@@ -1,0 +1,60 @@
+{
+  "id": "ge_telestrator",
+  "version": "1.0.0",
+  "name": "Ghost: Telestrator",
+  "category": "ui_graphic",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "Sports-replay freeze telestrator with glowing yellow spotlight ring, cyan arrow, and tactical callout.",
+  "ai_usage_guidelines": "Use for visual breakdowns, pointing out product details, gestures, or replay analysis.",
+  "tags": [
+    "ghost_editor",
+    "telestrator",
+    "sports",
+    "breakdown",
+    "callout"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "marker_scribble"
+  ],
+  "constraints": {
+    "min_duration_sec": 1.0,
+    "max_duration_sec": 10.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "label": {
+        "type": "string",
+        "default": "KEY PLAY"
+      },
+      "detail": {
+        "type": "string",
+        "default": "Watch this movement"
+      },
+      "target_x_norm": {
+        "type": "number",
+        "minimum": 0.15,
+        "maximum": 0.65,
+        "default": 0.34
+      },
+      "target_y_norm": {
+        "type": "number",
+        "minimum": 0.45,
+        "maximum": 0.85,
+        "default": 0.66
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#ffd400",
+    "icon": "crosshair"
+  }
+}

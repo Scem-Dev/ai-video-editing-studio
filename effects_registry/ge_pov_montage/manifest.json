@@ -1,0 +1,52 @@
+{
+  "id": "ge_pov_montage",
+  "version": "1.0.0",
+  "name": "Ghost: POV Montage",
+  "category": "stylistic",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "First-person camera viewfinder brackets, REC speed-ramp badge, and yellow reaction banner.",
+  "ai_usage_guidelines": "Use for action clips, behind-the-scenes POV moments, or freeze-frame reactions.",
+  "tags": [
+    "ghost_editor",
+    "pov_montage",
+    "viewfinder",
+    "freeze",
+    "action"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "camera_shutter"
+  ],
+  "constraints": {
+    "min_duration_sec": 1.0,
+    "max_duration_sec": 10.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "tag": {
+        "type": "string",
+        "default": "POV \u00b7 FREEZE"
+      },
+      "speed_label": {
+        "type": "string",
+        "default": "1.0x -> FREEZE"
+      },
+      "caption": {
+        "type": "string",
+        "default": "Wait for this moment"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#facc15",
+    "icon": "camera"
+  }
+}

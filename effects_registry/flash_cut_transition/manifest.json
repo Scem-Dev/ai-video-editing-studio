@@ -1,0 +1,45 @@
+{
+  "id": "flash_cut_transition",
+  "name": "Flash Cut Transition",
+  "category": "transition",
+  "engine": "ffmpeg_cv",
+  "default_track": "transition",
+  "ai_summary": "Crisp bright white/gold flash transition bridging high-impact commercial or vlog cuts.",
+  "ai_usage_guidelines": "Use for dramatic reveals in commercial_matting and lifestyle_vlog edits (0.2s-0.45s).",
+  "tags": [
+    "commercial_matting",
+    "lifestyle_vlog",
+    "transition",
+    "flash"
+  ],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "pop_ui"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.15,
+    "max_duration_sec": 0.6,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "intensity": {
+        "type": "number",
+        "minimum": 0.3,
+        "maximum": 1.0,
+        "default": 0.88
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#facc15",
+    "icon": "zap"
+  },
+  "version": "1.0.0"
+}

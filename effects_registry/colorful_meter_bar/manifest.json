@@ -1,0 +1,23 @@
+{
+  "id": "colorful_meter_bar",
+  "version": "1.0.0",
+  "name": "Simple Colorful Progress Meter",
+  "category": "ui_graphic",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "1-2 simple words + chunky colorful percentage bar filling smoothly (e.g. 'POWER 85%').",
+  "ai_usage_guidelines": "Use when the speaker talks about battery life, speed, efficiency, or percentage.",
+  "tags": ["meter", "bar", "progress", "percent", "simple", "colorful"],
+  "visual_requirements": { "requires_face_track": false, "requires_subject_mask": false, "prefers_negative_space": true, "supports_3d": false },
+  "recommended_sfx": ["pop_subtle"],
+  "constraints": { "min_duration_sec": 1.4, "max_duration_sec": 5.5, "mutually_exclusive_categories": [] },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "label": { "type": "string", "default": "POWER" },
+      "percent": { "type": "number", "minimum": 5, "maximum": 100, "default": 85 },
+      "palette": { "type": "string", "enum": ["scene_adaptive", "auto_rainbow", "golden_glow", "cyber_lime", "electric_cyan", "hot_magenta"], "default": "scene_adaptive" }
+    }
+  },
+  "preview_metadata": { "accent_color": "#a3e635", "icon": "bar-chart-2" }
+}

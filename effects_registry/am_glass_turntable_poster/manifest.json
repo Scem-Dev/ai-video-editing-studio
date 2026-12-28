@@ -1,0 +1,68 @@
+{
+  "id": "am_glass_turntable_poster",
+  "name": "Amethyst: 3D Glass Turntable Poster",
+  "category": "stylistic",
+  "engine": "ffmpeg_cv",
+  "version": "1.0.0",
+  "description": "Luxury pastel lavender dashed-grid poster with blur-wiping Bodoni Moda Italic violet display word, rising/spinning 3D Cycles violet-glass object (gem/zero 48-frame turntable or 11 glass renders), 4-point star glints, rotating blurred petals, and white-bloom cut edges.",
+  "ai_summary": "Luxury pastel lavender dashed-grid poster with blur-wiping Bodoni Moda Italic violet display word, rising/spinning 3D Cycles violet-glass object (gem/zero 48-frame turntable or 11 glass renders), 4-point star glints, rotating blurred petals, and white-bloom cut edges.",
+  "ai_usage_guidelines": "Use during key punchline, hook, or transition beats matching the Amethyst Glass lavender aesthetic.",
+  "default_track": "motion_graphics",
+  "supported_orientations": [
+    "portrait",
+    "landscape",
+    "square"
+  ],
+  "tags": [
+    "amethyst",
+    "lavender",
+    "3d_glass",
+    "turntable",
+    "poster",
+    "editorial"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.4,
+    "max_duration_sec": 8.0,
+    "avoid_face_overlap": false,
+    "requires_subject_mask": false
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "kicker": {
+        "type": "string",
+        "default": "makes every edit look",
+        "maxLength": 42
+      },
+      "display_word": {
+        "type": "string",
+        "default": "PREMIUM",
+        "maxLength": 16
+      },
+      "glass_object": {
+        "type": "string",
+        "enum": [
+          "gem",
+          "crystal",
+          "card",
+          "crown",
+          "cursor",
+          "link",
+          "play",
+          "queen",
+          "rook_black",
+          "timeline",
+          "zero"
+        ],
+        "default": "gem"
+      },
+      "red_emphasis": {
+        "type": "boolean",
+        "default": false
+      }
+    },
+    "additionalProperties": false
+  },
+  "default_sfx": "am_shimmer"
+}

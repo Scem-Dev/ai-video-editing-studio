@@ -1,0 +1,7 @@
+<svg viewBox="0 0 256 256">
+  <polygon points="106,54 206,36 206,68 106,86" fill="#ACCENT#" stroke="#INK#" stroke-width="7"/>
+  <line x1="106" y1="54" x2="106" y2="186" stroke="#INK#" stroke-width="11"/>
+  <line x1="206" y1="36" x2="206" y2="168" stroke="#INK#" stroke-width="11"/>
+  <ellipse cx="82" cy="190" rx="30" ry="22" fill="#PRIMARY#" stroke="#INK#" stroke-width="8" transform="rotate(-18 82 190)"/>
+  <ellipse cx="182" cy="172" rx="30" ry="22" fill="#SECONDARY#" stroke="#INK#" stroke-width="8" transform="rotate(-18 182 172)"/>
+</svg>

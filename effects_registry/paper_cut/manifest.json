@@ -1,0 +1,49 @@
+{
+  "id": "paper_cut",
+  "version": "1.0.0",
+  "name": "Paper Cut",
+  "category": "matting_depth",
+  "engine": "ffmpeg_cv",
+  "default_track": "video_fx",
+  "ai_summary": "Torn paper cutout white outline around the matted speaker with tactile stop-motion shadow.",
+  "ai_usage_guidelines": "Use for handmade, documentary, or playful collage-style commentary beats.",
+  "tags": [
+    "collage",
+    "paper",
+    "matting",
+    "stop_motion",
+    "tactile"
+  ],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": true,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "paper_rip"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.6,
+    "max_duration_sec": 10.0,
+    "mutually_exclusive_categories": [
+      "b_roll"
+    ]
+  },
+  "parameters_schema": {
+    "type": "object",
+    "required": [],
+    "properties": {
+      "border_px": {
+        "type": "integer",
+        "minimum": 6,
+        "maximum": 32,
+        "default": 14
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#f8fafc",
+    "icon": "scissors"
+  }
+}

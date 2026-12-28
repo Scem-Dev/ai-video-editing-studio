@@ -1,0 +1,47 @@
+{
+  "id": "frame_break",
+  "version": "1.0.0",
+  "name": "Frame Break",
+  "category": "matting_depth",
+  "engine": "ffmpeg_cv",
+  "default_track": "behind_subject",
+  "ai_summary": "Draws a stylized inset card frame behind the speaker while the matted speaker breaks out above the border.",
+  "ai_usage_guidelines": "Use for dramatic emphasis or thumbnail-style visual depth when foreground subject separation is clean.",
+  "tags": [
+    "matting",
+    "depth",
+    "pop_out",
+    "frame",
+    "3d_illusion"
+  ],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": true,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "pop_ui"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.6,
+    "max_duration_sec": 10.0,
+    "mutually_exclusive_categories": [
+      "b_roll"
+    ]
+  },
+  "parameters_schema": {
+    "type": "object",
+    "required": [],
+    "properties": {
+      "accent_color": {
+        "type": "string",
+        "default": "#6366f1"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#6366f1",
+    "icon": "frame"
+  }
+}

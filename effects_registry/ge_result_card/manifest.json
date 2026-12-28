@@ -1,0 +1,52 @@
+{
+  "id": "ge_result_card",
+  "version": "1.0.0",
+  "name": "Ghost: RESULT Podcast",
+  "category": "ui_graphic",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "Warm navy dust podcast card with two-tier emphasis headline and mini polaroid corner.",
+  "ai_usage_guidelines": "Use for podcast takeaways, founder stories, and warm authority quotes.",
+  "tags": [
+    "ghost_editor",
+    "result",
+    "podcast",
+    "navy",
+    "polaroid"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "pop_soft"
+  ],
+  "constraints": {
+    "min_duration_sec": 1.0,
+    "max_duration_sec": 10.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "kicker": {
+        "type": "string",
+        "default": "RESULT"
+      },
+      "headline": {
+        "type": "string",
+        "default": "Focus beats hustle"
+      },
+      "emphasis": {
+        "type": "string",
+        "default": "every single time"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#f59e0b",
+    "icon": "sparkles"
+  }
+}

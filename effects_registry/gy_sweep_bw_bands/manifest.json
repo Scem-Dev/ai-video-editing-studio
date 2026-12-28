@@ -1,0 +1,54 @@
+{
+  "id": "gy_sweep_bw_bands",
+  "name": "Gym: Sweeping / Pivoting B&W Bands",
+  "category": "matting_depth",
+  "engine": "ffmpeg_cv",
+  "version": "1.0.0",
+  "description": "Traveling vertical window, sweeping diagonal band, or rotating pivoting diagonal band of flickering B&W plates cutting cleanly behind the full-color cut-out subject.",
+  "ai_summary": "Traveling vertical window, sweeping diagonal band, or rotating pivoting diagonal band of flickering B&W plates cutting cleanly behind the full-color cut-out subject.",
+  "ai_usage_guidelines": "Use on energetic beat drops, emphasis hooks, or kinetic transitions in Gym / Hype Edits mode.",
+  "default_track": "behind_subject",
+  "supported_orientations": [
+    "portrait",
+    "landscape",
+    "square"
+  ],
+  "tags": [
+    "gym",
+    "hype",
+    "behind_subject",
+    "bands",
+    "diagonal",
+    "pivot"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.4,
+    "max_duration_sec": 8.0,
+    "avoid_face_overlap": false,
+    "requires_subject_mask": true
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "mode": {
+        "type": "string",
+        "enum": [
+          "diagonal",
+          "vertical",
+          "pivot"
+        ],
+        "default": "diagonal"
+      },
+      "direction": {
+        "type": "string",
+        "enum": [
+          "right",
+          "left"
+        ],
+        "default": "right"
+      }
+    },
+    "additionalProperties": false
+  },
+  "default_sfx": "vl_shutter_1"
+}

@@ -1,0 +1,31 @@
+{
+  "id": "ae_step_timeline_card",
+  "version": "1.0.0",
+  "name": "AE Motion: Animated Step Timeline",
+  "category": "ui_graphic",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "Full-screen After Effects animated 3-step process flow with live-drawing spine and sequential glowing numbered step cards (zero cutout).",
+  "ai_usage_guidelines": "Use when explaining steps, checklists, formulas, or 2-3 takeaways—especially when background separation is low.",
+  "tags": ["after_effects", "fullscreen", "timeline", "steps", "roadmap", "no_cutout", "motion_graphics"],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": ["agency_swoosh_cut", "pop_up"],
+  "constraints": {
+    "min_duration_sec": 1.4,
+    "max_duration_sec": 8.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "headline": { "type": "string", "default": "HOW IT WORKS" },
+      "items": { "type": "array", "items": { "type": "string" }, "default": ["CLEAR GOAL", "PROVEN METHOD", "STEADY GROWTH"] }
+    },
+    "additionalProperties": true
+  }
+}

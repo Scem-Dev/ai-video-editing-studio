@@ -1,0 +1,2 @@
+Ported from kurbaitaev/ghost-editor (MIT License, https://github.com/kurbaitaev/ghost-editor).
+Styles caption-news, news-package, telestrator, halftone-dossier, swiss-grid, data-story, and hologram-hud originate from LemoLab's lemo-opuscar (MIT License, https://github.com/lemomo-ai/lemo-opuscar).

@@ -1,0 +1,33 @@
+{
+  "id": "locked_on",
+  "version": "1.0.0",
+  "name": "Locked On",
+  "category": "camera",
+  "engine": "ffmpeg_cv",
+  "default_track": "video_fx",
+  "ai_summary": "Tracks the speaker's face or target subject per frame and stabilizes them dead-center for intense focus.",
+  "ai_usage_guidelines": "Use during high-intensity statements, punchlines, or kinetic movement when keeping eyes locked to frame center amplifies energy. Avoid overlapping with B-roll.",
+  "tags": ["tracking", "stabilization", "face_lock", "viral", "camera"],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": ["whoosh_fast"],
+  "constraints": {
+    "min_duration_sec": 0.6,
+    "max_duration_sec": 12.0,
+    "mutually_exclusive_categories": ["b_roll"]
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "zoom_level": { "type": "number", "minimum": 1.08, "maximum": 1.45, "default": 1.18 },
+      "focal_x": { "type": "number", "minimum": 0.1, "maximum": 0.9, "default": 0.5 },
+      "focal_y": { "type": "number", "minimum": 0.1, "maximum": 0.9, "default": 0.42 },
+      "smoothing": { "type": "number", "minimum": 0.05, "maximum": 0.95, "default": 0.25 }
+    }
+  },
+  "preview_metadata": { "accent_color": "#38bdf8", "icon": "crosshair" }
+}

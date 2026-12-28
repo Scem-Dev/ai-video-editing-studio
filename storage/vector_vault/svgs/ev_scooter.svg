@@ -1,0 +1,11 @@
+<svg viewBox="0 0 256 256">
+  <circle cx="72" cy="184" r="32" fill="#INK#"/>
+  <circle cx="72" cy="184" r="14" fill="#SURFACE#"/>
+  <circle cx="192" cy="184" r="32" fill="#INK#"/>
+  <circle cx="192" cy="184" r="14" fill="#SURFACE#"/>
+  <path d="M52 152 L118 152 L148 180 L190 180 L170 84 L196 76" fill="none" stroke="#INK#" stroke-width="10"/>
+  <path d="M56 144 C64 114 118 114 128 144 L144 172 L56 172 Z" fill="#PRIMARY#" stroke="#INK#" stroke-width="7"/>
+  <path d="M160 88 L194 146 L168 156 L150 96 Z" fill="#SECONDARY#" stroke="#INK#" stroke-width="7"/>
+  <rect x="74" y="106" width="54" height="18" rx="8" fill="#ACCENT#" stroke="#INK#" stroke-width="6"/>
+  <circle cx="196" cy="108" r="10" fill="#PRIMARY#" stroke="#INK#" stroke-width="5"/>
+</svg>

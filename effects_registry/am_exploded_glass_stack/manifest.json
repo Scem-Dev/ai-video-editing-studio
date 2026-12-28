@@ -1,0 +1,66 @@
+{
+  "id": "am_exploded_glass_stack",
+  "name": "Amethyst: Exploded 3D Glass Stack",
+  "category": "ui_graphic",
+  "engine": "ffmpeg_cv",
+  "version": "1.0.0",
+  "description": "Isometric 3D exploded-layer breakdown where 3 frosted lavender glass panes (Grid + Light, 3D Glass, Display Word) pull apart vertically with dotted callout leader lines and crisp uppercase labels.",
+  "ai_summary": "Isometric 3D exploded-layer breakdown where 3 frosted lavender glass panes (Grid + Light, 3D Glass, Display Word) pull apart vertically with dotted callout leader lines and crisp uppercase labels.",
+  "ai_usage_guidelines": "Use during key punchline, hook, or transition beats matching the Amethyst Glass lavender aesthetic.",
+  "default_track": "motion_graphics",
+  "supported_orientations": [
+    "portrait",
+    "landscape",
+    "square"
+  ],
+  "tags": [
+    "amethyst",
+    "exploded_view",
+    "3d_layers",
+    "explainer",
+    "glass"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.4,
+    "max_duration_sec": 8.0,
+    "avoid_face_overlap": false,
+    "requires_subject_mask": false
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "display_word": {
+        "type": "string",
+        "default": "EXACTLY",
+        "maxLength": 14
+      },
+      "subtitle": {
+        "type": "string",
+        "default": "how it comes together",
+        "maxLength": 40
+      },
+      "pane_word": {
+        "type": "string",
+        "default": "PREMIUM",
+        "maxLength": 12
+      },
+      "label_top": {
+        "type": "string",
+        "default": "THE WORD",
+        "maxLength": 20
+      },
+      "label_mid": {
+        "type": "string",
+        "default": "GLASS 3D",
+        "maxLength": 20
+      },
+      "label_bottom": {
+        "type": "string",
+        "default": "GRID + LIGHT",
+        "maxLength": 20
+      }
+    },
+    "additionalProperties": false
+  },
+  "default_sfx": "am_shimmer"
+}

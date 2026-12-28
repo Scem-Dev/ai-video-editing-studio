@@ -1,0 +1,66 @@
+{
+  "id": "lb_receipt_printer",
+  "version": "1.0.0",
+  "name": "Lightbox: Thermal Receipt Printer",
+  "category": "ui_graphic",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "Window-shadow spotlight studio ground with a glossy black thermal printer feeding a jagged-edge itemized receipt upward + sweeping crimson accent label.",
+  "ai_usage_guidelines": "Use to break down costs, effort, myths, or old-way checklists in editorial talking-head reels.",
+  "tags": [
+    "lightbox",
+    "receipt",
+    "spotlight",
+    "editorial",
+    "cost",
+    "list"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "lb_paper",
+    "lb_label"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.4,
+    "max_duration_sec": 12.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "setup_line": {
+        "type": "string",
+        "default": "you needed"
+      },
+      "receipt_title": {
+        "type": "string",
+        "default": "ONE EDIT"
+      },
+      "receipt_sub": {
+        "type": "string",
+        "default": "before AI"
+      },
+      "items": {
+        "type": "string",
+        "default": "After Effects:1x|Hours:a lot|Skills:a lot"
+      },
+      "label_text": {
+        "type": "string",
+        "default": "a lot of skills"
+      },
+      "accent_hex": {
+        "type": "string",
+        "default": "#f0352b"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#f0352b",
+    "icon": "receipt"
+  }
+}

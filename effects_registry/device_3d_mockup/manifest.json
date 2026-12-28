@@ -1,0 +1,65 @@
+{
+  "id": "device_3d_mockup",
+  "name": "3D Floating Smartphone Mockup",
+  "category": "3d_object",
+  "engine": "remotion_3d",
+  "default_track": "3d_objects",
+  "ai_summary": "Floating 3D smartphone mockup over a warm radial backdrop paired with a bold dual-font headline.",
+  "ai_usage_guidelines": "Signature viral_retention hook or channel/app showcase cutaway.",
+  "tags": [
+    "viral_retention",
+    "3d",
+    "phone",
+    "mockup",
+    "hook"
+  ],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": true
+  },
+  "recommended_sfx": [
+    "whoosh_soft"
+  ],
+  "constraints": {
+    "min_duration_sec": 1.2,
+    "max_duration_sec": 8.0,
+    "mutually_exclusive_categories": [
+      "b_roll"
+    ]
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "headline": {
+        "type": "string",
+        "maxLength": 40,
+        "default": "HELLO SQUAD"
+      },
+      "subtitle": {
+        "type": "string",
+        "maxLength": 40,
+        "default": ""
+      },
+      "screen_label": {
+        "type": "string",
+        "maxLength": 36,
+        "default": "CHANNEL PREVIEW"
+      },
+      "bg_color": {
+        "type": "string",
+        "default": "#926232"
+      },
+      "accent_color": {
+        "type": "string",
+        "default": "#facc15"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#facc15",
+    "icon": "smartphone"
+  },
+  "version": "1.0.0"
+}

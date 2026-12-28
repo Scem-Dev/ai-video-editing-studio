@@ -1,0 +1,63 @@
+{
+  "id": "lb_chrome_stopwatch",
+  "version": "1.0.0",
+  "name": "Lightbox: Chrome Stopwatch",
+  "category": "ui_graphic",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "Brushed metallic chrome stopwatch on a sunlit window-shadow spotlight ground with sweeping crimson sector, Instrument Serif Italic setup, red label & pen strikethrough.",
+  "ai_usage_guidelines": "Use for speed comparisons ('two minutes instead of two hours'), efficiency, or time savings.",
+  "tags": [
+    "lightbox",
+    "stopwatch",
+    "time",
+    "comparison",
+    "spotlight",
+    "editorial"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "eclipse_ticks",
+    "lb_label",
+    "lb_pen"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.4,
+    "max_duration_sec": 12.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "setup_line": {
+        "type": "string",
+        "default": "when an idea takes"
+      },
+      "highlight_label": {
+        "type": "string",
+        "default": "two minutes"
+      },
+      "strike_prefix": {
+        "type": "string",
+        "default": "instead of"
+      },
+      "strike_word": {
+        "type": "string",
+        "default": "two hours"
+      },
+      "accent_hex": {
+        "type": "string",
+        "default": "#f0352b"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#f0352b",
+    "icon": "timer"
+  }
+}

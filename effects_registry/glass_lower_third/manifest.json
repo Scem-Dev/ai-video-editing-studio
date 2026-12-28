@@ -1,0 +1,37 @@
+{
+  "id": "glass_lower_third",
+  "version": "1.0.0",
+  "name": "Frosted Glass Speaker Lower-Third",
+  "category": "typography",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "Left-flush frosted Gaussian-blurred glass pill with crisp white role tag and giant glowing magenta/gold condensed display name.",
+  "ai_usage_guidelines": "Use in the first 3-5 seconds to introduce the speaker, brand, or numbered topic section in lower_third.",
+  "tags": ["lower_third", "speaker", "glassmorphism", "badge", "podcast", "title"],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": ["whoosh_soft"],
+  "constraints": {
+    "min_duration_sec": 1.2,
+    "max_duration_sec": 8.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "label": { "type": "string", "default": "FEATURED" },
+      "title": { "type": "string", "default": "Key Insight" },
+      "palette": {
+        "type": "string",
+        "enum": ["hot_magenta", "golden_glow", "cyber_lime", "electric_cyan", "coral_editorial", "violet_aurora", "auto_rainbow"],
+        "default": "hot_magenta"
+      },
+      "accent_color": { "type": "string", "default": "#ff1e9a" }
+    }
+  },
+  "preview_metadata": { "accent_color": "#ff1e9a", "icon": "badge" }
+}

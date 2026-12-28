@@ -1,0 +1,57 @@
+{
+  "id": "ec_behind_head_disc",
+  "version": "1.0.0",
+  "name": "Eclipse: Behind-Head Red Disc",
+  "category": "matting_depth",
+  "engine": "ffmpeg_cv",
+  "default_track": "behind_subject",
+  "ai_summary": "Keeps the speaker in real natural colour while placing a giant crimson disc and rotating dotted orbit ring BEHIND their head.",
+  "ai_usage_guidelines": "Use on talking-head authority statements so bold Eclipse geometry frames the speaker without covering their face.",
+  "tags": [
+    "eclipse",
+    "behind_subject",
+    "behind_head",
+    "red_disc",
+    "facecam",
+    "talking_head"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": true,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "eclipse_whoosh"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.9,
+    "max_duration_sec": 8.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "small_line": {
+        "type": "string",
+        "default": "things go"
+      },
+      "big_line": {
+        "type": "string",
+        "default": "behind"
+      },
+      "margin_label": {
+        "type": "string",
+        "default": "THE ROOM \u00b7 REAL COLOUR"
+      },
+      "accent_hex": {
+        "type": "string",
+        "default": "#d30d0f"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#d30d0f",
+    "icon": "disc"
+  }
+}

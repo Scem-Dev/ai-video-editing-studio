@@ -1,0 +1,52 @@
+{
+  "id": "ge_halftone_dossier",
+  "version": "1.0.0",
+  "name": "Ghost: Halftone Dossier",
+  "category": "stylistic",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "Retro 4-ink print case file on cream paper with halftone dots, pink misregistration shadow, and red stamp.",
+  "ai_usage_guidelines": "Use for case studies, myth-busting reveals, investigations, and dossier exhibits.",
+  "tags": [
+    "ghost_editor",
+    "halftone_dossier",
+    "retro",
+    "dossier",
+    "stamp"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "impact_hit"
+  ],
+  "constraints": {
+    "min_duration_sec": 1.0,
+    "max_duration_sec": 10.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "exhibit": {
+        "type": "string",
+        "default": "EXHIBIT 04"
+      },
+      "headline": {
+        "type": "string",
+        "default": "CASE FILE"
+      },
+      "stamp": {
+        "type": "string",
+        "default": "VERIFIED"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#ff5a87",
+    "icon": "folder"
+  }
+}

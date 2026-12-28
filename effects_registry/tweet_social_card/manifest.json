@@ -1,0 +1,53 @@
+{
+  "id": "tweet_social_card",
+  "version": "1.0.0",
+  "name": "Social Post Card",
+  "category": "ui_graphic",
+  "engine": "remotion_2d",
+  "default_track": "motion_graphics",
+  "ai_summary": "Animated social media post or viral comment card popping into negative space.",
+  "ai_usage_guidelines": "Use when quoting audience comments, tweets, or viral social reactions.",
+  "tags": [
+    "social",
+    "tweet",
+    "comment",
+    "card",
+    "viral"
+  ],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": true,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "pop_ui"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.6,
+    "max_duration_sec": 10.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "required": [],
+    "properties": {
+      "headline": {
+        "type": "string",
+        "default": "This editing pipeline is insane!"
+      },
+      "handle": {
+        "type": "string",
+        "default": "@creator_studio"
+      },
+      "accent_color": {
+        "type": "string",
+        "default": "#38bdf8"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#38bdf8",
+    "icon": "message-circle"
+  }
+}

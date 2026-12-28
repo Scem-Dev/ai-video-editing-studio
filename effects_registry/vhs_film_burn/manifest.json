@@ -1,0 +1,47 @@
+{
+  "id": "vhs_film_burn",
+  "version": "1.0.0",
+  "name": "VHS Film Burn",
+  "category": "transition",
+  "engine": "ffmpeg_cv",
+  "default_track": "transition",
+  "ai_summary": "Warm analog orange/amber film burn light leak sweeping across a cut.",
+  "ai_usage_guidelines": "Use between storytelling chapters or nostalgic moments (0.4s-1.2s).",
+  "tags": [
+    "film_burn",
+    "light_leak",
+    "vhs",
+    "analog",
+    "transition"
+  ],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "whoosh_soft"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.4,
+    "max_duration_sec": 2.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "required": [],
+    "properties": {
+      "intensity": {
+        "type": "number",
+        "minimum": 0.2,
+        "maximum": 1.0,
+        "default": 0.75
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#f97316",
+    "icon": "flame"
+  }
+}

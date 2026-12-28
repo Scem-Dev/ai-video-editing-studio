@@ -1,0 +1,5 @@
+<svg viewBox="0 0 256 256">
+  <polygon points="24,114 230,36 168,222 118,154" fill="#PRIMARY#" stroke="#INK#" stroke-width="8"/>
+  <polygon points="230,36 118,154 114,208 144,174" fill="#SECONDARY#" stroke="#INK#" stroke-width="6"/>
+  <line x1="230" y1="36" x2="118" y2="154" stroke="#INK#" stroke-width="7"/>
+</svg>

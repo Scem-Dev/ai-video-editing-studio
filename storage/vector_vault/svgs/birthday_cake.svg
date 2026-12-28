@@ -1,0 +1,7 @@
+<svg viewBox="0 0 256 256">
+  <rect x="48" y="138" width="160" height="82" rx="16" fill="#PRIMARY#" stroke="#INK#" stroke-width="8"/>
+  <path d="M48 158 Q74 176 96 158 Q128 178 160 158 Q182 176 208 158 L208 138 L48 138 Z" fill="#SURFACE#" stroke="#INK#" stroke-width="6"/>
+  <rect x="76" y="96" width="104" height="44" rx="12" fill="#SECONDARY#" stroke="#INK#" stroke-width="7"/>
+  <rect x="120" y="58" width="16" height="38" rx="5" fill="#SURFACE#" stroke="#INK#" stroke-width="6"/>
+  <path d="M128 24 C142 38 142 54 128 58 C114 54 114 38 128 24 Z" fill="#ACCENT#" stroke="#INK#" stroke-width="5"/>
+</svg>

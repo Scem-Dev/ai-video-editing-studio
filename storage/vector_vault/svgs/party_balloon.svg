@@ -1,0 +1,9 @@
+<svg viewBox="0 0 256 256">
+  <path d="M128 190 Q116 210 132 224 Q142 234 124 248" fill="none" stroke="#INK#" stroke-width="6"/>
+  <ellipse cx="128" cy="102" rx="68" ry="82" fill="#PRIMARY#" stroke="#INK#" stroke-width="8"/>
+  <ellipse cx="104" cy="74" rx="18" ry="28" fill="#SURFACE#" fill-opacity="0.45" transform="rotate(-18 104 74)"/>
+  <circle cx="94" cy="52" r="8" fill="#SURFACE#" fill-opacity="0.8"/>
+  <polygon points="116,184 140,184 128,198" fill="#ACCENT#" stroke="#INK#" stroke-width="6"/>
+  <circle cx="192" cy="58" r="10" fill="#ACCENT#"/>
+  <circle cx="56" cy="70" r="8" fill="#SECONDARY#"/>
+</svg>

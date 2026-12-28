@@ -1,0 +1,65 @@
+{
+  "id": "vl_tile_cascade_pip",
+  "version": "1.0.0",
+  "name": "Vlog: Tile Cascade / Slide PiP",
+  "category": "stylistic",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "Incoming shot building piece-by-piece in 3x3 jumping mosaic tiles OR a borderless motion-blurred corner PiP window sliding in smoothly.",
+  "ai_usage_guidelines": "Use during rhythmic montage builds and kinetic travel/event sequences.",
+  "tags": [
+    "vlog_edits",
+    "tile_cascade",
+    "pip",
+    "mosaic",
+    "montage"
+  ],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "vl_tick",
+    "vl_shutter_3"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.4,
+    "max_duration_sec": 12.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "kind": {
+        "type": "string",
+        "enum": [
+          "slide",
+          "tiles"
+        ],
+        "default": "tiles"
+      },
+      "corner": {
+        "type": "string",
+        "enum": [
+          "tr",
+          "tl",
+          "br",
+          "bl"
+        ],
+        "default": "tr"
+      },
+      "size": {
+        "type": "number",
+        "default": 0.34,
+        "minimum": 0.18,
+        "maximum": 0.45
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#f6b808",
+    "icon": "grid"
+  }
+}

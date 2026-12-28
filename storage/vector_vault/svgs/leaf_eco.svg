@@ -1,0 +1,6 @@
+<svg viewBox="0 0 256 256">
+  <path d="M52 204 C44 106 106 42 210 42 C210 146 146 212 52 204 Z" fill="#SECONDARY#" stroke="#INK#" stroke-width="8"/>
+  <path d="M44 212 Q112 146 196 58" fill="none" stroke="#INK#" stroke-width="9"/>
+  <line x1="110" y1="146" x2="104" y2="104" stroke="#SURFACE#" stroke-width="7"/>
+  <line x1="142" y1="114" x2="176" y2="120" stroke="#SURFACE#" stroke-width="7"/>
+</svg>

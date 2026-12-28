@@ -1,0 +1,4 @@
+Ported from Eclipse — Free Skill (MIT License).
+Bundled monochrome cutouts in backend/app/assets/eclipse/art/ are CC0 / Public Domain (see art/CREDITS.txt).
+Typography uses Inter Tight (SIL Open Font License, fonts/OFL.txt).
+Face detector uses YuNet ONNX (MIT License).

@@ -1,0 +1,46 @@
+{
+  "id": "am_cursor_click_ripple",
+  "name": "Amethyst: Glass Cursor Click & Ripple",
+  "category": "ui_graphic",
+  "engine": "ffmpeg_cv",
+  "version": "1.0.0",
+  "description": "Thin dashed architectural orbit arcs paired with a 3D violet-glass cursor gliding into frame and clicking with expanding concentric violet ripple rings and star glint.",
+  "ai_summary": "Thin dashed architectural orbit arcs paired with a 3D violet-glass cursor gliding into frame and clicking with expanding concentric violet ripple rings and star glint.",
+  "ai_usage_guidelines": "Use during key punchline, hook, or transition beats matching the Amethyst Glass lavender aesthetic.",
+  "default_track": "motion_graphics",
+  "supported_orientations": [
+    "portrait",
+    "landscape",
+    "square"
+  ],
+  "tags": [
+    "amethyst",
+    "cursor",
+    "ripple",
+    "click",
+    "cta"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.4,
+    "max_duration_sec": 8.0,
+    "avoid_face_overlap": false,
+    "requires_subject_mask": false
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "kicker": {
+        "type": "string",
+        "default": "ready to",
+        "maxLength": 36
+      },
+      "display_word": {
+        "type": "string",
+        "default": "SHOW YOU",
+        "maxLength": 16
+      }
+    },
+    "additionalProperties": false
+  },
+  "default_sfx": "am_pop"
+}

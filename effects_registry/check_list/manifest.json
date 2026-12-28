@@ -1,0 +1,59 @@
+{
+  "id": "check_list",
+  "version": "1.0.0",
+  "name": "Check List",
+  "category": "ui_graphic",
+  "engine": "remotion_2d",
+  "default_track": "motion_graphics",
+  "ai_summary": "Animated checklist ticking off items sequentially in sync with enumerated spoken points.",
+  "ai_usage_guidelines": "Trigger 100ms before the speaker enumerates steps ('first, second, third') in negative space.",
+  "tags": [
+    "checklist",
+    "steps",
+    "list",
+    "explainer"
+  ],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": true,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "pop_ui"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.6,
+    "max_duration_sec": 10.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "required": [],
+    "properties": {
+      "title": {
+        "type": "string",
+        "default": "CHECKLIST"
+      },
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "default": [
+          "Upload raw clip",
+          "Approve script",
+          "Auto-render"
+        ]
+      },
+      "accent_color": {
+        "type": "string",
+        "default": "#10b981"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#10b981",
+    "icon": "check-square"
+  }
+}

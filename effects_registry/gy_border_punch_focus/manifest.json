@@ -1,0 +1,54 @@
+{
+  "id": "gy_border_punch_focus",
+  "name": "Gym: White Border Punch / Rack Focus",
+  "category": "camera",
+  "engine": "ffmpeg_cv",
+  "version": "1.0.0",
+  "description": "High-impact beat punch-in zoom with contracting thick white frame border, or crisp lens rack-focus blur-to-sharp entrance graded with the Gym teal-green / warm-skin LUT.",
+  "ai_summary": "High-impact beat punch-in zoom with contracting thick white frame border, or crisp lens rack-focus blur-to-sharp entrance graded with the Gym teal-green / warm-skin LUT.",
+  "ai_usage_guidelines": "Use on energetic beat drops, emphasis hooks, or kinetic transitions in Gym / Hype Edits mode.",
+  "default_track": "video_fx",
+  "supported_orientations": [
+    "portrait",
+    "landscape",
+    "square"
+  ],
+  "tags": [
+    "gym",
+    "hype",
+    "border",
+    "zoom",
+    "rack_focus",
+    "teal_lut"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.4,
+    "max_duration_sec": 8.0,
+    "avoid_face_overlap": false,
+    "requires_subject_mask": false
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "mode": {
+        "type": "string",
+        "enum": [
+          "border",
+          "focus"
+        ],
+        "default": "border"
+      },
+      "edge_side": {
+        "type": "string",
+        "enum": [
+          "none",
+          "left",
+          "right"
+        ],
+        "default": "none"
+      }
+    },
+    "additionalProperties": false
+  },
+  "default_sfx": "vl_flash"
+}

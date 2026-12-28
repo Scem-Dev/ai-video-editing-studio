@@ -1,0 +1,33 @@
+{
+  "id": "digital_zoom",
+  "version": "1.0.0",
+  "name": "Digital Zoom",
+  "category": "camera",
+  "engine": "ffmpeg_cv",
+  "default_track": "video_fx",
+  "ai_summary": "Crisp stepped or rapid snap digital zoom anchored to the tracked speaker face for comedic or rhythmic punch.",
+  "ai_usage_guidelines": "Use on punchlines, list items ('1, 2, 3'), or sudden emphasis beats.",
+  "tags": ["zoom", "punch", "camera", "rhythm"],
+  "visual_requirements": {
+    "requires_face_track": true,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": ["pop_ui"],
+  "constraints": {
+    "min_duration_sec": 0.4,
+    "max_duration_sec": 6.0,
+    "mutually_exclusive_categories": ["b_roll"]
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "steps": { "type": "integer", "minimum": 1, "maximum": 4, "default": 2 },
+      "max_scale": { "type": "number", "minimum": 1.08, "maximum": 1.6, "default": 1.24 },
+      "focal_x": { "type": "number", "minimum": 0.1, "maximum": 0.9, "default": 0.5 },
+      "focal_y": { "type": "number", "minimum": 0.1, "maximum": 0.9, "default": 0.4 }
+    }
+  },
+  "preview_metadata": { "accent_color": "#06b6d4", "icon": "zoom-in" }
+}

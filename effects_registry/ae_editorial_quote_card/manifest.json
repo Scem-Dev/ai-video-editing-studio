@@ -1,0 +1,33 @@
+{
+  "id": "ae_editorial_quote_card",
+  "version": "1.0.0",
+  "name": "AE Motion: Editorial Poster & Comparison Card",
+  "category": "ui_graphic",
+  "engine": "ffmpeg_cv",
+  "default_track": "motion_graphics",
+  "ai_summary": "Full-screen After Effects crisp light-surface editorial poster card with animated accent rule, serif display statement, and optional paired contrast pills (zero cutout).",
+  "ai_usage_guidelines": "Use for bold quotes, contrasts, or key rules—especially when speaker/background separation is low.",
+  "tags": ["after_effects", "fullscreen", "editorial", "quote", "comparison", "no_cutout", "motion_graphics"],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": false,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": ["agency_swoosh_cut", "agency_sub_drop"],
+  "constraints": {
+    "min_duration_sec": 1.2,
+    "max_duration_sec": 7.0,
+    "mutually_exclusive_categories": []
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "kicker": { "type": "string", "default": "BIG TAKEAWAY" },
+      "headline": { "type": "string", "default": "FOCUS CREATES RESULTS" },
+      "left_label": { "type": "string", "default": "" },
+      "right_label": { "type": "string", "default": "" }
+    },
+    "additionalProperties": true
+  }
+}

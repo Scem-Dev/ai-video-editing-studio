@@ -1,0 +1,46 @@
+{
+  "id": "am_walking_crowd_path",
+  "name": "Amethyst: Walking Crowd Perspective",
+  "category": "stylistic",
+  "engine": "ffmpeg_cv",
+  "version": "1.0.0",
+  "description": "Winding S-curve stream of walking CC0 human silhouettes receding smoothly into a soft lavender horizon on a dashed architectural grid poster.",
+  "ai_summary": "Winding S-curve stream of walking CC0 human silhouettes receding smoothly into a soft lavender horizon on a dashed architectural grid poster.",
+  "ai_usage_guidelines": "Use during key punchline, hook, or transition beats matching the Amethyst Glass lavender aesthetic.",
+  "default_track": "motion_graphics",
+  "supported_orientations": [
+    "portrait",
+    "landscape",
+    "square"
+  ],
+  "tags": [
+    "amethyst",
+    "crowd",
+    "journey",
+    "perspective",
+    "poster"
+  ],
+  "constraints": {
+    "min_duration_sec": 0.4,
+    "max_duration_sec": 8.0,
+    "avoid_face_overlap": false,
+    "requires_subject_mask": false
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "kicker": {
+        "type": "string",
+        "default": "all the way to",
+        "maxLength": 42
+      },
+      "display_word": {
+        "type": "string",
+        "default": "THE END",
+        "maxLength": 14
+      }
+    },
+    "additionalProperties": false
+  },
+  "default_sfx": "am_air_bloom"
+}

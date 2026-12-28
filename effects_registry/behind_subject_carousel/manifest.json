@@ -1,0 +1,57 @@
+{
+  "id": "behind_subject_carousel",
+  "name": "Behind-Subject Product Carousel",
+  "category": "matting_depth",
+  "engine": "ffmpeg_cv",
+  "default_track": "behind_subject",
+  "ai_summary": "Stylized framed product/topic cards sliding horizontally BEHIND the matted foreground speaker's head and shoulders.",
+  "ai_usage_guidelines": "Signature commercial_matting reveal when naming 2-5 products or items while talking to camera.",
+  "tags": [
+    "commercial_matting",
+    "behind_subject",
+    "matting",
+    "carousel",
+    "products"
+  ],
+  "visual_requirements": {
+    "requires_face_track": false,
+    "requires_subject_mask": true,
+    "prefers_negative_space": false,
+    "supports_3d": false
+  },
+  "recommended_sfx": [
+    "whoosh_soft"
+  ],
+  "constraints": {
+    "min_duration_sec": 1.5,
+    "max_duration_sec": 10.0,
+    "mutually_exclusive_categories": [
+      "b_roll"
+    ]
+  },
+  "parameters_schema": {
+    "type": "object",
+    "properties": {
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "default": [
+          "Product A",
+          "Product B",
+          "Product C"
+        ]
+      },
+      "accent_color": {
+        "type": "string",
+        "default": "#facc15"
+      }
+    }
+  },
+  "preview_metadata": {
+    "accent_color": "#facc15",
+    "icon": "layers"
+  },
+  "version": "1.0.0"
+}
