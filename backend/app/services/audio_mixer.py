@@ -679,6 +679,9 @@ def mix_composition_audio(
         valid_broll_audio.append(br)
 
     # Fast path: no music, no SFX, and no ducked B-roll audio -> copy video & normalize dialogue only
+    # CRITICAL: FFmpeg `alimiter` defaults to `level=enabled` (auto-makeup back to 0 dBFS!), which causes
+    # AAC inter-sample True Peak clipping (+1.2 dBFS). Always pass `level=disabled` + `limit=0.84` (-1.51 dBFS).
+    eff_lufs = max(-14.5, min(-13.2, float(audio_mix.target_lufs or -14.0)))
     if not music_path and not valid_sfx and not valid_broll_audio:
         run_ffmpeg(
             [
@@ -688,7 +691,10 @@ def mix_composition_audio(
                 "-c:v",
                 "copy",
                 "-af",
-                f"loudnorm=I={audio_mix.target_lufs}:TP=-1.5:LRA=11",
+                (
+                    f"loudnorm=I={eff_lufs:.1f}:TP=-1.8:LRA=9,"
+                    "alimiter=level_in=1:level_out=1:limit=0.84:attack=3:release=40:level=disabled"
+                ),
                 "-c:a",
                 "aac",
                 "-b:a",
@@ -780,11 +786,12 @@ def mix_composition_audio(
         mix_labels.append(label)
 
     inputs_str = "".join(mix_labels)
-    # Broadcast mobile Reels/Shorts loudness: punchy -14.0 LUFS commercial master with crisp peak control
-    eff_lufs = max(-14.5, min(-13.2, float(audio_mix.target_lufs or -14.0)))
+    # Broadcast mobile Reels/Shorts loudness: punchy -14.0 LUFS with hard true-peak protection
+    # (`level=disabled` prevents FFmpeg alimiter auto-makeup gain from pushing AAC true peak > 0 dBFS!)
     filter_parts.append(
         f"{inputs_str}amix=inputs={len(mix_labels)}:duration=first:dropout_transition=2:normalize=0,"
-        f"loudnorm=I={eff_lufs:.1f}:TP=-1.0:LRA=7,alimiter=limit=0.96[aout]"
+        f"loudnorm=I={eff_lufs:.1f}:TP=-1.8:LRA=9,"
+        "alimiter=level_in=1:level_out=1:limit=0.84:attack=3:release=40:level=disabled[aout]"
     )
 
     output_video_path.parent.mkdir(parents=True, exist_ok=True)

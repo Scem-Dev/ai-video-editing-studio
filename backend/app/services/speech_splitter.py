@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from app.core.ffmpeg_utils import FFmpegError, probe_media, run_ffmpeg
+from app.core.ffmpeg_utils import FFmpegError, probe_media, run_ffmpeg, run_ffmpeg_adaptive_encode
 
 ProgressFn = Callable[[float, str], None]
 
@@ -307,23 +307,9 @@ def split_or_reuse_video_by_speech_gaps(
                 timeout=600,
             )
         except FFmpegError:
-            run_ffmpeg(
+            run_ffmpeg_adaptive_encode(
+                ["-y", "-ss", f"{s_in:.3f}", "-i", str(video_path), "-t", f"{dur:.3f}"],
                 [
-                    "-y",
-                    "-ss",
-                    f"{s_in:.3f}",
-                    "-i",
-                    str(video_path),
-                    "-t",
-                    f"{dur:.3f}",
-                    "-c:v",
-                    "libx264",
-                    "-preset",
-                    "veryfast",
-                    "-crf",
-                    "18",
-                    "-pix_fmt",
-                    "yuv420p",
                     "-c:a",
                     "aac",
                     "-b:a",
@@ -334,6 +320,9 @@ def split_or_reuse_video_by_speech_gaps(
                     "+faststart",
                     str(part_path),
                 ],
+                quality="veryfast",
+                crf=18,
+                hwaccel_decode=True,
                 timeout=900,
             )
 

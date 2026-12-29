@@ -722,13 +722,32 @@ def composite_morph_companion_vector(
     surface_hex: str = "#F8FAFC",
     ink_hex: str = "#0F172A",
 ) -> None:
-    """Attach a face-safe, animated morphed Vector Vault sticker right onto the corner of an overlay's bbox."""
-    morph = (getattr(event, "parameters", None) or {}).get("_morph")
+    """Attach a compact, non-overlapping Vector Vault accent ONLY when explicitly requested.
+
+    Default behavior skips corner stamping on self-contained typography, cards, CTAs, and badges
+    so random stickers never collide with text or clutter clean editorial graphics.
+    """
+    params = getattr(event, "parameters", None) or {}
+    if not bool(params.get("attach_companion_sticker", False)):
+        return
+    morph = params.get("_morph")
     if not isinstance(morph, dict) or not morph.get("vector_id") or bbox is None:
         return
-    # Skip if this event is already a dedicated 3D/vector skill that draws its own vector directly
-    eid = str(getattr(event, "effect_id", ""))
-    if eid in ("custom_3d_object", "ec_3d_polyhedron", "ec_idea_bulb") or eid.startswith("ae_"):
+    # Never stamp companion stickers onto self-contained typography, cards, CTAs, or 3D/vector suites
+    eid = str(getattr(event, "effect_id", "")).strip()
+    if (
+        eid
+        in (
+            "custom_3d_object",
+            "ec_3d_polyhedron",
+            "ec_idea_bulb",
+            "product_launch_cta",
+            "stop_motion_collage",
+            "learned_style_card",
+            "social_follow_pill",
+        )
+        or eid.startswith(("ae_", "ag_", "am_", "ec_", "ge_", "lb_", "vl_"))
+    ):
         return
 
     w, h = canvas.size
@@ -741,15 +760,18 @@ def composite_morph_companion_vector(
     if bw > w * 0.92 and bh > h * 0.85:
         return
 
-    # Bold, clearly legible hero companion icon (never microscopic 14px dots!)
-    icon_sz = max(78, min(142, int(min(w, h) * 0.175)))
+    # Compact accent sticker placed cleanly OUTSIDE the overlay's text bbox (never overlapping letters!)
+    icon_sz = max(38, min(56, int(min(w, h) * 0.068)))
+    pad_outside = max(6, int(icon_sz * 0.14))
     place = str(morph.get("vector_placement") or "top_right_sticker")
+    # Require clear room strictly above the overlay bbox; skip if placing it would collide with bbox
+    cy = float(y0) - (icon_sz * 0.50) - pad_outside
+    if cy < icon_sz * 0.56:
+        return
     if place == "top_left_sticker":
-        cx = max(icon_sz * 0.56, float(x0) + icon_sz * 0.10)
-        cy = max(icon_sz * 0.56, float(y0) - icon_sz * 0.05)
+        cx = max(icon_sz * 0.56, min(w - icon_sz * 0.56, float(x0) + icon_sz * 0.52))
     else:
-        cx = min(w - icon_sz * 0.56, float(x1) - icon_sz * 0.10)
-        cy = max(icon_sz * 0.56, float(y0) - icon_sz * 0.05)
+        cx = max(icon_sz * 0.56, min(w - icon_sz * 0.56, float(x1) - icon_sz * 0.52))
 
     paste_animated_vault_vector(
         canvas,

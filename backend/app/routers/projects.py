@@ -12,6 +12,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.drive_resolver import (
+    discover_external_projects,
+    get_volume_identity,
+    is_drive_root_available,
+    reconcile_all_projects_drives,
+    reconcile_project_drives,
+    write_project_manifest,
+)
 from app.core.queue import ProgressCallback, task_queue
 from app.core.storage import (
     StorageManager,
@@ -48,6 +56,11 @@ class PickFolderRequest(BaseModel):
     purpose: str = "working"  # working | broll | comedy_memes
 
 
+class ReconnectDrivesRequest(BaseModel):
+    scan_drives: bool = True
+    max_depth: int = Field(default=3, ge=1, le=5)
+
+
 def _to_asset_out(asset: MediaAsset, storage: StorageManager) -> MediaAssetOut:
     out = MediaAssetOut.model_validate(asset)
     out.original_url = storage.to_media_url(asset.original_path)
@@ -80,6 +93,7 @@ def _to_project_out(project: Project, storage: StorageManager) -> ProjectOut:
     register_project_workspace_dir(project.id, ws_raw)
     active_base = Path(ws_raw).resolve() if ws_raw else (storage.root / "projects" / project.id)
     orig_folder = _derive_original_footage_folder(Path(ws_raw).resolve()) if ws_raw else None
+    storage_available = is_drive_root_available(active_base)
     return ProjectOut(
         id=project.id,
         name=project.name,
@@ -91,6 +105,9 @@ def _to_project_out(project: Project, storage: StorageManager) -> ProjectOut:
         visual_style_mode=getattr(project, "visual_style_mode", "ai_all_combined") or "ai_all_combined",  # type: ignore[arg-type]
         color_palette_id=getattr(project, "color_palette_id", "auto") or "auto",
         workspace_dir=str(active_base),
+        workspace_volume_serial=getattr(project, "workspace_volume_serial", None),
+        workspace_volume_label=getattr(project, "workspace_volume_label", None),
+        storage_available=storage_available,
         original_footage_folder=orig_folder,
         broll_folder_path=getattr(project, "broll_folder_path", None),
         comedy_memes_folder_path=getattr(project, "comedy_memes_folder_path", None),
@@ -192,9 +209,45 @@ def cleanup_orphaned_c_drive_storage(db: Session = Depends(get_db)):
     return {**res, "c_drive_free_gb": get_drive_free_gb(storage.root)}
 
 
+@router.post("/reconnect-drives")
+def reconnect_external_drives(
+    body: ReconnectDrivesRequest | None = None,
+    db: Session = Depends(get_db),
+):
+    """Detect remounted external drives whose drive letter changed & discover existing `_ai_studio_data` projects."""
+    req = body or ReconnectDrivesRequest()
+    reconcile_res = reconcile_all_projects_drives(db)
+    discover_res = (
+        discover_external_projects(db, max_depth=req.max_depth, auto_register=True)
+        if req.scan_drives
+        else {"scanned_drives": [], "reconnected_projects": [], "discovered_projects": []}
+    )
+    # Re-evaluate offline count after discovery may have reconnected moved projects
+    remaining_offline = [
+        {
+            "project_id": p.id,
+            "name": p.name,
+            "workspace_dir": p.workspace_dir,
+        }
+        for p in db.scalars(select(Project)).all()
+        if p.workspace_dir and not is_drive_root_available(p.workspace_dir)
+    ]
+    return {
+        "checked_projects": reconcile_res["checked_projects"],
+        "remapped_projects": reconcile_res["remapped_projects"],
+        "reconnected_projects": discover_res["reconnected_projects"],
+        "discovered_projects": discover_res["discovered_projects"],
+        "offline_projects": remaining_offline,
+        "brands_remapped": reconcile_res["brands_remapped"],
+        "scanned_drives": discover_res["scanned_drives"],
+    }
+
+
 @router.get("", response_model=list[ProjectOut])
 def list_projects(db: Session = Depends(get_db)):
     storage = StorageManager()
+    # Automatically detect if any external hard disk was remounted under a different drive letter
+    reconcile_all_projects_drives(db)
     stmt = (
         select(Project)
         .options(selectinload(Project.assets), selectinload(Project.artifacts))
@@ -244,6 +297,10 @@ def create_project(body: ProjectCreate, db: Session = Depends(get_db)):
             raise HTTPException(status_code=400, detail=f"Folder not found: {orig_p}")
         ws = compute_studio_subfolder_inside_original(orig_p, project.name, project.id)
         project.workspace_dir = str(ws)
+        vol = get_volume_identity(orig_p)
+        if vol:
+            project.workspace_volume_serial = vol.volume_serial
+            project.workspace_volume_label = vol.volume_label
         register_project_workspace_dir(project.id, ws)
 
     db.commit()
@@ -251,6 +308,7 @@ def create_project(body: ProjectCreate, db: Session = Depends(get_db)):
     # Only pre-create subdirectories once `workspace_dir` is chosen so we NEVER create empty folders on C: drive!
     if project.workspace_dir:
         storage.project_dir(project.id)
+        write_project_manifest(project, project.workspace_dir)
     return _to_project_out(project, storage)
 
 
@@ -265,6 +323,8 @@ def get_project(project_id: str, db: Session = Depends(get_db)):
     project = db.scalars(stmt).first()
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
+    reconcile_project_drives(db, project)
+    db.refresh(project)
     return _to_project_out(project, storage)
 
 
@@ -328,6 +388,8 @@ def update_project(project_id: str, body: ProjectUpdate, db: Session = Depends(g
         project.studio_options_json = json.dumps(validated.model_dump())
     db.commit()
     db.refresh(project)
+    if project.workspace_dir:
+        write_project_manifest(project, project.workspace_dir)
     return _to_project_out(project, storage)
 
 
@@ -484,7 +546,13 @@ async def relocate_project_storage_to_original_folder(
             proj_row = inner_db.get(Project, project_id)
             if proj_row:
                 proj_row.workspace_dir = str(new_base)
+                vol = get_volume_identity(new_base)
+                if vol:
+                    proj_row.workspace_volume_serial = vol.volume_serial
+                    proj_row.workspace_volume_label = vol.volume_label
             inner_db.commit()
+            if proj_row:
+                write_project_manifest(proj_row, new_base)
 
         register_project_workspace_dir(project_id, new_base)
         shutil.rmtree(old_base, ignore_errors=True)

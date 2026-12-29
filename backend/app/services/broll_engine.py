@@ -22,7 +22,7 @@ from app.core.cost_tracker import (
     record_api_usage,
     record_cache_hit,
 )
-from app.core.ffmpeg_utils import probe_media, run_ffmpeg
+from app.core.ffmpeg_utils import probe_media, run_ffmpeg, run_ffmpeg_adaptive_encode
 from app.core.queue import check_not_cancelled
 
 
@@ -406,7 +406,7 @@ def _semantic_pick_library_asset_with_ai(
     if not candidates:
         return None
     settings = get_settings()
-    api_key = settings.gemini_api_key
+    api_key = settings.active_gemini_api_key(prefer_paid=True)
     if not api_key or api_key == "your_gemini_api_key_here" or settings.ai_provider.lower() == "mock":
         return None
     try:
@@ -448,13 +448,25 @@ def _semantic_pick_library_asset_with_ai(
         }
         if billing_cfg.service_tier == "flex":
             cfg_kwargs["service_tier"] = "flex"
-        model_name = settings.gemini_model_fast or "gemini-2.5-flash"
+        model_name = settings.gemini_model_fast or "gemini-3.8-flash"
         resp = client.models.generate_content(
             model=model_name,
             contents=q,
             config=types.GenerateContentConfig(**cfg_kwargs),
         )
-        parsed = json.loads((getattr(resp, "text", "") or "{}").strip())
+        raw_text = (getattr(resp, "text", "") or "{}").strip()
+        from app.core.cost_tracker import record_generate_content_usage
+
+        record_generate_content_usage(
+            resp,
+            model=model_name,
+            stage="ai_broll_match",
+            prompt_chars=len(q),
+            output_chars=len(raw_text),
+            service_tier=billing_cfg.service_tier,
+            note="Semantic AI library B-roll match",
+        )
+        parsed = json.loads(raw_text)
         if isinstance(parsed, dict):
             chosen = str(parsed.get("match_file") or "").strip()
             if chosen and chosen in valid_files:
@@ -883,7 +895,7 @@ def generate_veo_broll_clip(
             reused_from_library=True,
         )
 
-    api_key = settings.gemini_api_key
+    api_key = settings.active_gemini_api_key(prefer_paid=True)
     if not api_key or api_key == "your_gemini_api_key_here" or settings.ai_provider.lower() == "mock":
         return None
 
@@ -891,8 +903,9 @@ def generate_veo_broll_clip(
     style_bit = f" {theme_style_suffix.strip()}." if theme_style_suffix.strip() else ""
     motion_prompt = (
         f"Smooth cinematic moving B-roll shot ({aspect}): {prompt.strip()}.{style_bit} "
-        "Fluid camera motion, subtle parallax depth, crisp high-budget commercial lighting, "
-        "zero text, zero letters, zero watermarks."
+        "Fluid camera motion, subtle parallax depth, authentic real-world documentary/commercial lighting "
+        "(avoid generic Western corporate men-in-suits boardroom stock clichés unless explicitly requested), "
+        "zero text, zero garbled letters, zero gibberish logos, zero watermarks."
     )
     digest = hashlib.md5(f"veo|{motion_prompt.lower()}|{aspect}".encode()).hexdigest()[:12]
     ai_video_library_dir.mkdir(parents=True, exist_ok=True)
@@ -1122,33 +1135,12 @@ def _animate_image_to_broll_clip(
         f"zoompan=z={z_expr}:x={x_expr}:y={y_expr}:d={total_frames}:s={width}x{height}:fps={fps},"
         f"format=yuv420p"
     )
-    run_ffmpeg(
-        [
-            "-y",
-            "-loop",
-            "1",
-            "-i",
-            str(image_path),
-            "-vf",
-            vf,
-            "-t",
-            f"{dur:.2f}",
-            "-c:v",
-            "libx264",
-            "-preset",
-            "veryfast",
-            "-crf",
-            "21",
-            "-fps_mode",
-            "cfr",
-            "-r",
-            str(fps),
-            "-pix_fmt",
-            "yuv420p",
-            "-movflags",
-            "+faststart",
-            str(out_mp4),
-        ]
+    run_ffmpeg_adaptive_encode(
+        ["-y", "-loop", "1", "-i", str(image_path), "-vf", vf, "-t", f"{dur:.2f}"],
+        ["-fps_mode", "cfr", "-r", str(fps), "-movflags", "+faststart", str(out_mp4)],
+        quality="veryfast",
+        crf=21,
+        long_edge=max(width, height),
     )
     return out_mp4
 
@@ -1224,7 +1216,7 @@ def generate_ai_broll_clip(
                     reused_from_library=True,
                 )
 
-    api_key = settings.gemini_api_key
+    api_key = settings.active_gemini_api_key(prefer_paid=True)
     if not api_key or api_key == "your_gemini_api_key_here" or settings.ai_provider.lower() == "mock":
         return None
 
@@ -1366,14 +1358,16 @@ def generate_ai_broll_clip(
             styled_prompt = (
                 "Use the attached frame from the main video as visual reference for subject, product colors, "
                 f"lighting, and environment aesthetic. Generate a cohesive cinematic B-roll image ({aspect}): "
-                f"{prompt.strip()}.{region_hint} Photorealistic, crisp depth of field, "
-                "matching lighting, no text or watermarks."
+                f"{prompt.strip()}.{region_hint} Authentic real-world photography matching the video's setting "
+                "(never generic corporate men-in-suits boardroom stock scenes unless requested), crisp depth of field, "
+                "zero text, zero garbled brand logos, zero watermarks."
             )
         else:
             styled_prompt = (
                 f"Editorial visual storytelling ({aspect} framing): {enriched_prompt}.{region_hint} "
-                "Subject-accurate technical and real-world detail, rich dramatic lighting, "
-                "crisp focal subject, zero text, zero letters, zero watermarks, zero UI."
+                "Subject-accurate technical and real-world detail, authentic setting (avoid generic corporate "
+                "suit-and-tie stock office clichés unless requested), rich dramatic lighting, crisp focal subject, "
+                "zero text, zero garbled letters or brand emblems, zero watermarks, zero UI."
             )
         try:
             from google import genai
@@ -1394,14 +1388,11 @@ def generate_ai_broll_clip(
                 parts_in.append(styled_prompt)
                 contents = parts_in
 
-            # Current SDK: Non-lite paid Gemini Image chain (Nano Banana 2.1 first: higher quality & half the cost!)
+            # Current SDK: Paid Gemini Image chain (Nano Banana 2.1, never lite or legacy <3.8 models)
             image_models: list[str] = []
             for cand_m in (
                 settings.gemini_model_image,
                 "gemini-nano-banana-2.1",
-                "gemini-2.5-flash-image",
-                "gemini-3.1-flash-image",
-                "gemini-3-pro-image",
             ):
                 if cand_m and "-lite" not in cand_m.lower() and cand_m not in image_models:
                     image_models.append(cand_m)
@@ -1410,27 +1401,33 @@ def generate_ai_broll_clip(
             prefer_flex = billing_cfg.service_tier == "flex"
 
             for img_model in image_models:
+                # Try Flex (-50%) first, then seamlessly fall back to Standard if Flex is unavailable
                 tiers_to_try = ("flex", "standard") if prefer_flex else ("standard",)
                 resp = None
                 used_tier = "standard"
                 for tier_name in tiers_to_try:
-                    try:
-                        cfg_kwargs: dict[str, Any] = {
-                            "response_modalities": ["IMAGE"],
-                            "image_config": types.ImageConfig(aspect_ratio=aspect),
-                        }
-                        if tier_name == "flex":
-                            cfg_kwargs["service_tier"] = "flex"
-                        resp = client.models.generate_content(
-                            model=img_model,
-                            contents=contents,
-                            config=types.GenerateContentConfig(**cfg_kwargs),
-                        )
-                        used_tier = tier_name
+                    check_not_cancelled()
+                    for try_idx in range(2 if tier_name == "flex" else 2):
+                        try:
+                            cfg_kwargs: dict[str, Any] = {
+                                "response_modalities": ["IMAGE"],
+                                "image_config": types.ImageConfig(aspect_ratio=aspect),
+                            }
+                            if tier_name == "flex":
+                                cfg_kwargs["service_tier"] = "flex"
+                            resp = client.models.generate_content(
+                                model=img_model,
+                                contents=contents,
+                                config=types.GenerateContentConfig(**cfg_kwargs),
+                            )
+                            used_tier = tier_name
+                            break
+                        except Exception:  # noqa: BLE001
+                            resp = None
+                            if try_idx == 0:
+                                time.sleep(2.5)
+                    if resp is not None:
                         break
-                    except Exception:  # noqa: BLE001
-                        resp = None
-                        continue
                 if resp is None:
                     continue
                 try:
@@ -1807,21 +1804,18 @@ def _generate_procedural_broll(
     out_path = cache_dir / f"procedural_broll_{slug}.mp4"
     if not out_path.is_file():
         dur = max(1.0, round(duration_sec, 2))
-        run_ffmpeg(
+        run_ffmpeg_adaptive_encode(
             [
                 "-y",
                 "-f",
                 "lavfi",
                 "-i",
                 f"gradients=s={width}x{height}:r=30:d={dur}:c0=#1e1b4b:c1=#0f172a:c2=#312e81:speed=0.4",
-                "-c:v",
-                "libx264",
-                "-preset",
-                "ultrafast",
-                "-pix_fmt",
-                "yuv420p",
-                str(out_path),
-            ]
+            ],
+            [str(out_path)],
+            quality="ultrafast",
+            crf=22,
+            long_edge=max(width, height),
         )
     return BRollAsset(
         source="procedural",

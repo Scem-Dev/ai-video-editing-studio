@@ -549,8 +549,8 @@ def _draw_social_follow_pill_rgba(
 
     raw_handle = str(p.get("handle") or "").strip()[:22]
     is_placeholder = (not raw_handle) or (raw_handle.lower() in ("@creator", "creator", "@yourhandle", "@channel"))
-    top_label = "Follow Us" if is_placeholder else "Instagram"
-    display_handle = "For More Tips" if is_placeholder else raw_handle
+    top_label = str(p.get("top_label") or ("Stay Tuned" if is_placeholder else "Follow")).strip()[:18]
+    display_handle = str(p.get("display_handle") or ("Subscribe & Follow" if is_placeholder else raw_handle)).strip()[:24]
     enter = ease_out_back(min(1.0, progress * 4.5))
     exit_fade = min(1.0, (1.0 - progress) * 7.0)
     alpha = max(0.0, min(1.0, min(enter, exit_fade)))

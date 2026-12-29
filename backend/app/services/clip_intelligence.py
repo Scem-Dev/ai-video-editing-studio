@@ -359,7 +359,9 @@ def _extract_sampled_frames_fast(
                         return (t_val, out_bmp)
                 return (t_val, None)
 
-            with ThreadPoolExecutor(max_workers=2) as pool:
+            from app.core.hardware_profile import get_hardware_profile
+
+            with ThreadPoolExecutor(max_workers=get_hardware_profile().clip_intel_workers) as pool:
                 grabbed = list(pool.map(_grab_single_seek, enumerate(target_ts)))
 
             for t_val, bmp_path in grabbed:

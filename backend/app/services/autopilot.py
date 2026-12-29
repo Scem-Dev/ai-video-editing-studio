@@ -27,7 +27,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.ai import AIProvider
-from app.core.ffmpeg_utils import probe_media, run_ffmpeg
+from app.core.ffmpeg_utils import probe_media, run_ffmpeg, run_ffmpeg_adaptive_encode
 from app.core.queue import JobCancelledError, ProgressCallback, check_not_cancelled, get_active_job_id
 from app.core.storage import StorageManager, sanitize_filename
 from app.db.database import SessionLocal
@@ -95,28 +95,17 @@ def compress_video_under_mb(
             elif video_kbps < 1400 and long_edge > 1280:
                 eff_edge = 1280
 
-        cmd = ["-y", "-i", str(src)]
+        prefix = ["-y", "-i", str(src)]
         if eff_edge is not None and long_edge > eff_edge:
             vf = f"scale=-2:{eff_edge},format=yuv420p" if is_portrait else f"scale={eff_edge}:-2,format=yuv420p"
-            cmd.extend(["-vf", vf])
-        cmd.extend(
+            prefix.extend(["-vf", vf])
+        run_ffmpeg_adaptive_encode(
+            prefix,
             [
-                "-c:v",
-                "libx264",
-                "-preset",
-                "veryfast",
-                "-b:v",
-                f"{video_kbps}k",
-                "-maxrate",
-                f"{video_kbps}k",
-                "-bufsize",
-                f"{max(320, int(video_kbps * 1.15))}k",
                 "-fps_mode",
                 "cfr",
                 "-r",
                 "30",
-                "-pix_fmt",
-                "yuv420p",
                 "-c:a",
                 "aac",
                 "-b:a",
@@ -126,9 +115,13 @@ def compress_video_under_mb(
                 "-movflags",
                 "+faststart",
                 str(dest),
-            ]
+            ],
+            quality="veryfast",
+            bitrate=f"{video_kbps}k",
+            maxrate=f"{video_kbps}k",
+            bufsize=f"{max(320, int(video_kbps * 1.15))}k",
+            long_edge=int(eff_edge or long_edge),
         )
-        run_ffmpeg(cmd)
         return dest.stat().st_size
 
     # Verified multi-pass tightening loop: start safely ~12% below ceiling and tighten dynamically if VBR overshoots
@@ -178,17 +171,26 @@ def preview_manifest_path(project_id: str, storage: StorageManager | None = None
 
 def load_preview_manifest(project_id: str, storage: StorageManager | None = None) -> dict[str, Any] | None:
     try:
-        mp = preview_manifest_path(project_id, storage)
+        st = storage or StorageManager()
+        base = st._resolve_project_base(project_id)
+        mp = base / _PREVIEW_MANIFEST_FILENAME
         if not mp.is_file():
             return None
         data = json.loads(mp.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
             return None
-        # Refresh signed preview URLs so browser playback always works on reload
-        st = storage or StorageManager()
+        # Refresh signed preview URLs so browser playback always works on reload (including after drive remapping)
+        from app.core.drive_resolver import resolve_path_across_drives
+
         for it in data.get("items") or []:
-            pp = Path(str(it.get("preview_path") or ""))
-            if pp.is_file():
+            pp_str = str(it.get("preview_path") or "")
+            pp = Path(pp_str) if pp_str else None
+            if pp and not pp.is_file():
+                resolved, remapped, _ = resolve_path_across_drives(pp_str, expect_dir=False)
+                if remapped and resolved is not None:
+                    pp = resolved
+                    it["preview_path"] = str(pp)
+            if pp and pp.is_file():
                 it["preview_url"] = st.to_media_url(pp)
         return data
     except Exception:  # noqa: BLE001
@@ -216,7 +218,9 @@ def checkpoint_file_path(project_id: str, storage: StorageManager | None = None)
 
 def load_autopilot_checkpoint(project_id: str, storage: StorageManager | None = None) -> dict[str, Any] | None:
     try:
-        cp_path = checkpoint_file_path(project_id, storage)
+        st = storage or StorageManager()
+        base = st._resolve_project_base(project_id)
+        cp_path = base / _CHECKPOINT_FILENAME
         if not cp_path.is_file():
             return None
         data = json.loads(cp_path.read_text(encoding="utf-8"))
@@ -673,10 +677,15 @@ def run_full_autopilot(
                 for a in raw_videos
                 if asset_paths[a.id].is_file()
             ]
+            from app.schemas.media import parse_studio_options
+
+            with SessionLocal() as _tr_db:
+                _tr_proj = _tr_db.get(Project, project_id)
+                _eff_tr_mode = parse_studio_options(_tr_proj).transcribe_mode if _tr_proj else "auto"
             transcript_doc = transcribe_project_clips(
                 project_id=project_id,
                 clips=clip_specs,
-                mode="auto",
+                mode=_eff_tr_mode,
                 on_progress=lambda p, m: on_progress(round(0.17 + 0.11 * p, 3), f"[2/6] {m}"),
                 storage_root=storage.root,
             )
@@ -1723,7 +1732,7 @@ def render_approved_high_quality_masters(
                             if max(ow / float(max(1, hq_res.width)), oh / float(max(1, hq_res.height))) >= 1.8
                             else "lanczos"
                         )
-                        run_ffmpeg(
+                        run_ffmpeg_adaptive_encode(
                             [
                                 "-y",
                                 "-i",
@@ -1731,18 +1740,11 @@ def render_approved_high_quality_masters(
                                 "-vf",
                                 f"scale={hq_res.width}:{hq_res.height}:force_original_aspect_ratio=decrease:flags={hq_scale_flags},"
                                 f"pad={hq_res.width}:{hq_res.height}:(ow-iw)/2:(oh-ih)/2:black,setsar=1",
-                                "-c:v",
-                                "libx264",
-                                "-preset",
-                                "veryfast",
-                                "-crf",
-                                "18",
-                                "-pix_fmt",
-                                "yuv420p",
-                                "-c:a",
-                                "copy",
-                                str(hq_aroll),
                             ],
+                            ["-c:a", "copy", str(hq_aroll)],
+                            quality="veryfast",
+                            crf=18,
+                            long_edge=max(hq_res.width, hq_res.height),
                             timeout=600,
                         )
                     else:

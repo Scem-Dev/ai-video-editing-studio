@@ -10,7 +10,13 @@ from pathlib import Path
 import numpy as np
 from scipy.signal import correlate, correlation_lags
 
-from app.core.ffmpeg_utils import FFmpegError, probe_media, run_ffmpeg, run_ffmpeg_hwaccel
+from app.core.ffmpeg_utils import (
+    FFmpegError,
+    probe_media,
+    run_ffmpeg,
+    run_ffmpeg_adaptive_encode,
+    run_ffmpeg_hwaccel,
+)
 
 
 @dataclass(frozen=True)
@@ -28,7 +34,15 @@ def generate_video_proxy(
     crf: int = 23,
     on_progress: Callable[[float, str], None] | None = None,
 ) -> Path:
-    """Create a GPU-decoded H.264 720p proxy (short-edge 720p for portrait & landscape), keeping raw untouched."""
+    """Create a GPU-accelerated H.264 720p proxy (short-edge 720p for portrait & landscape), keeping raw untouched.
+
+    On NVIDIA GPUs, uses NVDEC hardware decoder-level `-resize` (`hevc_cuvid` / `h264_cuvid` / etc.) so 8K/4K
+    frames are downscaled directly inside the GPU video engine before rotation and `h264_nvenc` encoding
+    (avoiding 8K CPU decode, 8K CPU transpose, and 8K PCIe/RAM transfers), with automatic CPU fallback.
+    """
+    from app.core.hardware_profile import get_cuvid_decoder
+    from app.core.queue import JobCancelledError
+
     proxy_path.parent.mkdir(parents=True, exist_ok=True)
     probe = probe_media(source_path)
     if not probe.has_video:
@@ -38,36 +52,15 @@ def generate_video_proxy(
     h = int(probe.height or 1080)
     is_portrait = h > w
     short_edge = min(w, h)
-    # Use anti-aliased `area` filter whenever shrinking >= 1.8x (e.g. 8K/4K -> 720p) to prevent shimmer!
-    px_flags = "area" if (short_edge / float(max(1, max_height))) >= 1.8 else "lanczos"
-    # Scale by short edge so 8K portrait (4320x7680) becomes crisp 720x1280 (not blurry 406x720!)
-    if is_portrait:
-        vf = f"scale='min({max_height},iw)':-2:flags={px_flags},format=yuv420p"
-    else:
-        vf = f"scale=-2:'min({max_height},ih)':flags={px_flags},format=yuv420p"
+    target_long_edge = int(max_height * (max(w, h) / float(max(1, short_edge))))
+    timeout_sec = max(1800, int((probe.duration_sec or 60.0) * 10))
 
-    args = [
-        "-y",
-        "-i",
-        str(source_path),
-        "-vf",
-        vf,
-        "-c:v",
-        "libx264",
-        "-preset",
-        "ultrafast",
-        "-crf",
-        str(crf),
-        "-pix_fmt",
-        "yuv420p",
-        "-movflags",
-        "+faststart",
-    ]
+    suffix_args = ["-movflags", "+faststart"]
     if probe.has_audio:
-        args.extend(["-c:a", "aac", "-b:a", "128k", "-ac", "2", "-ar", "48000"])
+        suffix_args.extend(["-c:a", "aac", "-b:a", "128k", "-ac", "2", "-ar", "48000"])
     else:
-        args.append("-an")
-    args.append(str(proxy_path))
+        suffix_args.append("-an")
+    suffix_args.append(str(proxy_path))
 
     def _on_ff_time(frac: float, speed_s: str) -> None:
         if on_progress:
@@ -77,9 +70,67 @@ def generate_video_proxy(
                 f"Building fast 720p proxy for {source_path.name} ({w}x{h} → 720p): {int(frac * 100)}%{sp_txt}...",
             )
 
-    run_ffmpeg_hwaccel(
-        args,
-        timeout=max(1800, int((probe.duration_sec or 60.0) * 10)),
+    # Fast path: NVIDIA NVDEC hardware decode + in-decoder `-resize` (scales 8K/4K -> 720p in GPU ASIC before autorotate!)
+    cw = int(probe.coded_width or w)
+    ch = int(probe.coded_height or h)
+    coded_short = min(cw, ch)
+    cuvid_decoder = get_cuvid_decoder(probe.video_codec, probe.pix_fmt)
+    if cuvid_decoder and coded_short > max_height:
+        scale_ratio = max_height / float(coded_short)
+        target_cw = max(16, int(round(cw * scale_ratio)))
+        target_ch = max(16, int(round(ch * scale_ratio)))
+        target_cw -= target_cw % 2
+        target_ch -= target_ch % 2
+        cuvid_prefix = [
+            "-y",
+            "-c:v",
+            cuvid_decoder,
+            "-resize",
+            f"{target_cw}x{target_ch}",
+            "-i",
+            str(source_path),
+            "-vf",
+            "format=yuv420p",
+        ]
+        try:
+            run_ffmpeg_adaptive_encode(
+                cuvid_prefix,
+                suffix_args,
+                quality="ultrafast",
+                crf=crf,
+                long_edge=max(target_cw, target_ch),
+                hwaccel_decode=False,
+                timeout=timeout_sec,
+                expected_duration_sec=probe.duration_sec or None,
+                on_time_progress=_on_ff_time if on_progress else None,
+                stall_timeout=240,
+            )
+            return proxy_path
+        except JobCancelledError:
+            raise
+        except FFmpegError as exc:
+            msg = str(exc).lower()
+            if "timed out" in msg or "stalled" in msg:
+                raise
+            # Fall through seamlessly to generic CUDA/CPU decode + swscale path below
+
+    # Standard fallback path (non-NVIDIA hosts, already <=720p clips, or unsupported CUVID profiles)
+    px_flags = "area" if (short_edge / float(max(1, max_height))) >= 1.8 else "lanczos"
+    # Scale by short edge so 8K portrait (4320x7680) becomes crisp 720x1280 (not blurry 406x720!)
+    if is_portrait:
+        vf = f"scale='min({max_height},iw)':-2:flags={px_flags},format=yuv420p"
+    else:
+        vf = f"scale=-2:'min({max_height},ih)':flags={px_flags},format=yuv420p"
+
+    prefix_args = ["-y", "-i", str(source_path), "-vf", vf]
+    run_ffmpeg_adaptive_encode(
+        prefix_args,
+        suffix_args,
+        quality="ultrafast",
+        crf=crf,
+        long_edge=target_long_edge,
+        hwaccel_decode=True,
+        timeout=timeout_sec,
         expected_duration_sec=probe.duration_sec or None,
         on_time_progress=_on_ff_time if on_progress else None,
         stall_timeout=240,
@@ -133,32 +184,13 @@ def reframe_to_vertical_face_centered(
             f"crop={tw}:{th},setsar=1,format=yuv420p"
         )
 
-    args = [
-        "-y",
-        "-i",
-        str(source_path),
-        "-vf",
-        vf,
-        "-c:v",
-        "libx264",
-        "-preset",
-        "veryfast" if max(tw, th) > 1300 else "superfast",
-        "-crf",
-        str(crf),
-        "-fps_mode",
-        "cfr",
-        "-r",
-        "30",
-        "-pix_fmt",
-        "yuv420p",
-        "-movflags",
-        "+faststart",
-    ]
+    prefix_args = ["-y", "-i", str(source_path), "-vf", vf]
+    suffix_args = ["-fps_mode", "cfr", "-r", "30", "-movflags", "+faststart"]
     if probe.has_audio:
-        args.extend(["-c:a", "aac", "-b:a", "256k", "-ac", "2", "-ar", "48000"])
+        suffix_args.extend(["-c:a", "aac", "-b:a", "256k", "-ac", "2", "-ar", "48000"])
     else:
-        args.append("-an")
-    args.append(str(output_path))
+        suffix_args.append("-an")
+    suffix_args.append(str(output_path))
 
     def _on_ff_time(frac: float, speed_s: str) -> None:
         if on_progress:
@@ -169,8 +201,13 @@ def reframe_to_vertical_face_centered(
                 f"{int(frac * 100)}%{sp_txt}...",
             )
 
-    run_ffmpeg_hwaccel(
-        args,
+    run_ffmpeg_adaptive_encode(
+        prefix_args,
+        suffix_args,
+        quality="veryfast" if max(tw, th) > 1300 else "superfast",
+        crf=crf,
+        long_edge=max(tw, th),
+        hwaccel_decode=True,
         timeout=max(900, int((probe.duration_sec or 60.0) * 10)),
         expected_duration_sec=probe.duration_sec or None,
         on_time_progress=_on_ff_time if on_progress else None,

@@ -16,6 +16,10 @@ from app.services.skill_evolution import (
     record_learned_preference,
     synthesize_learned_graphic_skill,
 )
+from app.services.trend_skill_forge import (
+    auto_forge_instagram_trend_skills,
+    get_trend_forge_overview,
+)
 
 router = APIRouter(prefix="/api/skills", tags=["skills"])
 
@@ -31,9 +35,32 @@ class PruneSkillsRequest(BaseModel):
     max_idle_days: float = Field(default=DEFAULT_MAX_IDLE_DAYS, ge=0.0, le=3650.0)
 
 
+class AutoForgeTrendRequest(BaseModel):
+    niche: str = Field(default="auto", max_length=60)
+    count: int = Field(default=1, ge=1, le=3)
+    custom_trend_prompt: str = Field(default="", max_length=400)
+    use_local_llm: bool = True
+
+
 @router.get("/learned")
 def get_learned_skills():
     return list_learned_skills_and_rules()
+
+
+@router.get("/trends/catalog")
+def get_trend_skills_catalog():
+    return get_trend_forge_overview()
+
+
+@router.post("/trends/auto-generate")
+def post_auto_forge_trend_skills(body: AutoForgeTrendRequest | None = None):
+    req = body or AutoForgeTrendRequest()
+    return auto_forge_instagram_trend_skills(
+        niche=req.niche,
+        count=req.count,
+        custom_trend_prompt=req.custom_trend_prompt,
+        use_local_llm=req.use_local_llm,
+    )
 
 
 @router.post("/create")
@@ -51,8 +78,11 @@ def create_learned_skill_endpoint(body: CreateSkillRequest):
 
 @router.delete("/learned/{effect_id}")
 def delete_learned_skill(effect_id: str):
-    if not effect_id.startswith("learned_"):
-        raise HTTPException(status_code=400, detail="Only user-learned skills (`learned_*`) can be removed.")
+    if not effect_id.startswith(("learned_", "trend_")):
+        raise HTTPException(
+            status_code=400,
+            detail="Only user-learned or auto-forged skills (`learned_*` / `trend_*`) can be removed.",
+        )
     reg = get_effect_registry()
     target = reg.registry_dir / effect_id
     if target.is_dir():

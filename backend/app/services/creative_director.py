@@ -336,10 +336,12 @@ def protect_live_product_demo_windows(
                     demo_cut_times.append(float(cur_f.timestamp_sec))
 
     def _spoken_short_label(ev: CompositionEvent) -> str:
+        from app.core.render_primitives import clip_text_words
+
         p = ev.parameters or {}
         raw = str(p.get("headline") or p.get("title") or p.get("text") or "").strip()
         if raw and len(raw.split()) <= 4:
-            return raw.upper()[:26]
+            return clip_text_words(raw.upper(), 26)
         if stitched_transcript:
             parts: list[str] = []
             for cl in stitched_transcript.clips:
@@ -364,9 +366,9 @@ def protect_live_product_demo_windows(
                 ).strip()
                 words = [w.strip(",.?!;:") for w in cleaned.split() if len(w.strip(",.?!;:")) >= 2]
                 if words:
-                    return " ".join(words[:3]).upper()[:26]
+                    return clip_text_words(" ".join(words[:3]).upper(), 26)
         kw = str(p.get("search_keywords") or p.get("kicker") or "LIVE DEMO").strip()
-        return " ".join(kw.split()[:3]).upper()[:26] or "LIVE DEMO"
+        return clip_text_words(" ".join(kw.split()[:3]).upper(), 26) or "LIVE DEMO"
 
     def _overlap_demo(ev: CompositionEvent) -> tuple[float, float] | None:
         ev_dur = max(0.01, ev.end_sec - ev.start_sec)
@@ -450,10 +452,12 @@ def enforce_speaker_visibility_breathing(
         return events
 
     def _convert_to_top_pill(ev: CompositionEvent, rot_i: int) -> CompositionEvent:
+        from app.core.render_primitives import clip_text_words
+
         p = ev.parameters or {}
         raw = str(p.get("headline") or p.get("title") or p.get("text") or p.get("kicker") or "KEY POINT").strip()
         words = [w for w in raw.split() if w][:4]
-        short_lbl = " ".join(words).upper()[:28] or "KEY POINT"
+        short_lbl = clip_text_words(" ".join(words).upper(), 28) or "KEY POINT"
         sid = pill_pool[rot_i % len(pill_pool)]
         clean_p = registry.sanitize_event_parameters(sid, {"text": short_lbl, "headline": short_lbl})
         return ev.model_copy(
@@ -791,7 +795,43 @@ def generate_composition(
 
     sep_check = assess_subject_background_separation(a_roll_path, visual_analysis)
 
-    learned_ids = [m.id for m in registry.list_effects() if m.id.startswith("learned_")]
+    # Select a fresh Per-Video Aesthetic DNA World (banning recently used aesthetics so every edit looks distinct!)
+    from app.services.hybrid_creative_copilot import (
+        build_aesthetic_dna_prompt_block,
+        curate_creative_tier2_deck_with_local_llm,
+        format_compact_storyboard_for_director,
+        format_compact_transcript_for_director,
+        record_aesthetic_dna_usage,
+        refine_composition_with_local_gpu_llm,
+        repair_composition_validation_errors_locally,
+        select_fresh_aesthetic_dna,
+    )
+
+    aesthetic_dna, banned_recent_dna = select_fresh_aesthetic_dna(
+        project_id=project_id,
+        genre=genre_profile.genre,
+        video_title=video_title,
+        transcript_excerpt=" ".join(tr_blob_parts)[:240],
+    )
+    aesthetic_dna_prompt_block = build_aesthetic_dna_prompt_block(
+        aesthetic_dna,
+        banned_recent_dna,
+        registry=registry,
+    )
+    if aesthetic_dna_prompt_block:
+        learned_preferences_prompt = (
+            f"{learned_preferences_prompt}\n\n{aesthetic_dna_prompt_block}".strip()
+            if learned_preferences_prompt
+            else aesthetic_dna_prompt_block
+        )
+
+    learned_ids = [m.id for m in registry.list_effects() if m.id.startswith(("learned_", "trend_"))]
+    nextgen_gpu_ids = [
+        eid
+        for eid in ("liquid_glass_morph", "kinetic_depth_prism", "reel_kinetic_collage")
+        if registry.get(eid) is not None
+    ]
+    learned_ids = list(dict.fromkeys([*learned_ids, *nextgen_gpu_ids]))
     ae_ids = [m.id for m in registry.list_effects() if m.id.startswith("ae_")]
     ghost_ids = [m.id for m in registry.list_effects() if m.id.startswith("ge_")]
     eclipse_ids = [m.id for m in registry.list_effects() if m.id.startswith("ec_")]
@@ -939,7 +979,24 @@ def generate_composition(
     candidate_ids = rotate_candidate_effects(candidate_ids, all_reg_ids, brand_id=brand_profile_id)
     if silence_demo_gaps and registry.get("ae_signal_flow_diagram") and "ae_signal_flow_diagram" not in candidate_ids:
         candidate_ids.insert(0, "ae_signal_flow_diagram")
-    tier2_manifests = [m.model_dump(mode="json") for m in registry.get_tier2_manifests(candidate_ids)]
+
+    # True Two-Tier Scoping + Local GPU Pass 1 ($0): curate a crisp 26-effect Tier-2 deck instead of
+    # dumping all 174 full schemas (~66k tokens -> ~6k tokens) while preserving 100% of Storyboard effects!
+    tier2_scoped_ids, local_curator_meta = curate_creative_tier2_deck_with_local_llm(
+        registry=registry,
+        storyboard=storyboard,
+        dna=aesthetic_dna,
+        candidate_pool_ids=candidate_ids,
+        diverse_non_matting_deck=diverse_non_matting_deck,
+        learned_and_trend_ids=learned_ids,
+        matting_clean=sep_check.matting_clean,
+        behind_subject_ids=[sid for sid in BEHIND_SUBJECT_SKILL_IDS if sid in all_reg_ids],
+        needs_signal_flow=bool(silence_demo_gaps),
+        video_title=video_title,
+        transcript_excerpt=" ".join(tr_blob_parts)[:360],
+        max_tier2_effects=26,
+    )
+    tier2_manifests = [m.model_dump(mode="json") for m in registry.get_tier2_manifests(tier2_scoped_ids)]
     pool_items = (media_pool or {}).get("items", []) if isinstance(media_pool, dict) else []
     audio_dynamics = extract_audio_dynamics_summary(a_roll_path, duration_sec=duration)
     face_frames = sum(1 for fr in (visual_analysis.frames if visual_analysis else []) if fr.face_box_norm)
@@ -1011,8 +1068,8 @@ def generate_composition(
         "media_pool": {"items": pool_items},
         "real_camera_broll_catalog": real_camera_broll_catalog,
         "existing_ai_broll_catalog": existing_ai_broll_catalog,
-        "storyboard": storyboard.model_dump(mode="json"),
-        "stitched_transcript": stitched_transcript.model_dump(mode="json"),
+        "storyboard": format_compact_storyboard_for_director(storyboard),
+        "stitched_transcript": format_compact_transcript_for_director(stitched_transcript),
         "tier2_manifests": tier2_manifests,
     }
 
@@ -1175,7 +1232,7 @@ def generate_composition(
         "strictly schema-valid CompositionDocument using ONLY the provided Tier-2 Effect Manifests.\n"
         f"- {intensity_note}\n"
         f"- {style_note}{silence_gap_note}{existing_broll_note}{story_breather_note}{pref_txt}\n\n"
-        f"```json\n{json.dumps(payload, indent=2)}\n```"
+        f"```json\n{json.dumps(payload, ensure_ascii=False, separators=(',', ':'))}\n```"
     )
 
     with api_cost_context(project_id, "creative_director"):
@@ -3074,12 +3131,29 @@ def generate_composition(
                     stitched_transcript=stitched_transcript,
                 )
 
+                # Optional $0 Local GPU LLM Creative Polish Pass (Pass 2: guided by Cloud Aesthetic DNA + acquired telemetry)
+                solved = solved.model_copy(update={"events": sanitized_events})
+                solved, local_gpu_polish_meta = refine_composition_with_local_gpu_llm(
+                    solved,
+                    dna=aesthetic_dna,
+                    registry=registry,
+                    total_duration_sec=duration,
+                    video_title=video_title,
+                    audio_dynamics=audio_dynamics,
+                    transcript_excerpt=" ".join(tr_blob_parts)[:360],
+                )
+
                 solved = solved.model_copy(
                     update={
-                        "events": sanitized_events,
                         "adaptive_style": {
                             "theme_id": theme_pack.theme_id,
                             "visual_style_mode": visual_style_mode,
+                            "aesthetic_dna_id": aesthetic_dna.dna_id,
+                            "aesthetic_dna_name": aesthetic_dna.display_name,
+                            "aesthetic_motion_feel": aesthetic_dna.motion_feel,
+                            "aesthetic_texture": aesthetic_dna.texture_style,
+                            "local_gpu_deck_curator": local_curator_meta,
+                            "local_gpu_creative_polish": local_gpu_polish_meta,
                             "audio_energy": str(audio_dynamics.get("energy_profile") or "balanced_conversational"),
                             "bpm": float(audio_dynamics.get("bpm") or 0.0),
                             "matting_clean": sep_check.matting_clean,
@@ -3111,7 +3185,24 @@ def generate_composition(
 
                 # Strict manifest JSON Schema check across every event
                 reg_errors = registry.validate_composition(solved, total_duration_sec=duration)
+                if reg_errors:
+                    # Local GPU Pass 3 ($0): repair schema/duration errors locally before paying for a Cloud video retry!
+                    repaired_doc, _repair_meta = repair_composition_validation_errors_locally(
+                        solved,
+                        reg_errors=reg_errors,
+                        registry=registry,
+                        total_duration_sec=duration,
+                    )
+                    if repaired_doc is not None:
+                        solved = repaired_doc
+                        reg_errors = []
                 if not reg_errors:
+                    record_aesthetic_dna_usage(
+                        aesthetic_dna,
+                        project_id=project_id,
+                        video_title=video_title,
+                        used_effects=[e.effect_id for e in solved.events if e.track != "captions"],
+                    )
                     return solved
 
                 # On final attempt, drop only the individual invalid non-caption events instead of aborting the video!

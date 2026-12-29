@@ -32,6 +32,10 @@ class MediaProbeInfo:
     has_audio: bool
     sample_rate: int | None
     channels: int | None
+    video_codec: str | None = None
+    pix_fmt: str | None = None
+    coded_width: int | None = None
+    coded_height: int | None = None
 
 
 def escape_filter_path(path: Path | str) -> str:
@@ -209,10 +213,16 @@ def run_ffmpeg_hwaccel(
     on_time_progress: Callable[[float, str], None] | None = None,
     stall_timeout: int | None = None,
 ) -> subprocess.CompletedProcess[str]:
-    """Run FFmpeg with GPU hardware decoding (`-hwaccel auto`) and seamless multi-core CPU fallback."""
+    """Run FFmpeg with GPU hardware decoding (`-hwaccel cuda` on NVIDIA, `-hwaccel auto` otherwise) and CPU fallback."""
+    from app.core.hardware_profile import get_hardware_profile
+
+    hw = get_hardware_profile()
+    # On Windows, `-hwaccel auto` tries legacy `dxva2_vld` first which fails on 4K/8K HEVC and falls back to slow CPU decode.
+    # Explicitly selecting `-hwaccel cuda` on NVIDIA hosts invokes NVDEC cleanly without dxva2 errors.
+    hwaccel_flag = "cuda" if (hw.gpu_vendor == "nvidia" and hw.nvenc_available) else "auto"
     try:
         return run_ffmpeg(
-            ["-hwaccel", "auto", *args],
+            ["-hwaccel", hwaccel_flag, *args],
             timeout=timeout,
             expected_duration_sec=expected_duration_sec,
             on_time_progress=on_time_progress,
@@ -227,6 +237,75 @@ def run_ffmpeg_hwaccel(
             raise
         return run_ffmpeg(
             ["-threads", "0", *args],
+            timeout=timeout,
+            expected_duration_sec=expected_duration_sec,
+            on_time_progress=on_time_progress,
+            stall_timeout=stall_timeout,
+        )
+
+
+def run_ffmpeg_adaptive_encode(
+    prefix_args: list[str],
+    suffix_args: list[str],
+    *,
+    quality: str = "veryfast",
+    crf: int = 21,
+    bitrate: str | None = None,
+    maxrate: str | None = None,
+    bufsize: str | None = None,
+    long_edge: int = 1920,
+    include_pix_fmt: bool = True,
+    hwaccel_decode: bool = False,
+    timeout: int = 600,
+    expected_duration_sec: float | None = None,
+    on_time_progress: Callable[[float, str], None] | None = None,
+    stall_timeout: int | None = None,
+) -> subprocess.CompletedProcess[str]:
+    """Run FFmpeg with NVIDIA NVENC when available and automatic multi-core `libx264` CPU fallback on error."""
+    from app.core.hardware_profile import build_h264_encoder_args, get_hardware_profile
+
+    hw = get_hardware_profile()
+    runner = run_ffmpeg_hwaccel if hwaccel_decode else run_ffmpeg
+
+    enc_args = build_h264_encoder_args(
+        quality=quality,  # type: ignore[arg-type]
+        crf=crf,
+        bitrate=bitrate,
+        maxrate=maxrate,
+        bufsize=bufsize,
+        long_edge=long_edge,
+        include_pix_fmt=include_pix_fmt,
+        profile=hw,
+    )
+    using_nvenc = "h264_nvenc" in enc_args
+    try:
+        return runner(
+            [*prefix_args, *enc_args, *suffix_args],
+            timeout=timeout,
+            expected_duration_sec=expected_duration_sec,
+            on_time_progress=on_time_progress,
+            stall_timeout=stall_timeout,
+        )
+    except JobCancelledError:
+        raise
+    except FFmpegError as exc:
+        msg = str(exc).lower()
+        if not using_nvenc or "timed out" in msg or "stalled" in msg:
+            raise
+        # Seamless fallback to multi-core CPU libx264 if NVENC rejects a clip or hits session cap
+        cpu_enc_args = build_h264_encoder_args(
+            quality=quality,  # type: ignore[arg-type]
+            crf=crf,
+            bitrate=bitrate,
+            maxrate=maxrate,
+            bufsize=bufsize,
+            long_edge=long_edge,
+            force_cpu=True,
+            include_pix_fmt=include_pix_fmt,
+            profile=hw,
+        )
+        return runner(
+            [*prefix_args, *cpu_enc_args, *suffix_args],
             timeout=timeout,
             expected_duration_sec=expected_duration_sec,
             on_time_progress=on_time_progress,
@@ -285,8 +364,10 @@ def probe_media(path: Path | str) -> MediaProbeInfo:
     a_stream = next((s for s in streams if s.get("codec_type") == "audio"), None)
 
     duration_raw = fmt.get("duration") or (v_stream or a_stream or {}).get("duration") or 0.0
-    width = int(v_stream["width"]) if v_stream and v_stream.get("width") else None
-    height = int(v_stream["height"]) if v_stream and v_stream.get("height") else None
+    coded_width = int(v_stream["width"]) if v_stream and v_stream.get("width") else None
+    coded_height = int(v_stream["height"]) if v_stream and v_stream.get("height") else None
+    width = coded_width
+    height = coded_height
 
     # Account for iPhone/mobile portrait rotation metadata (90 / -90 / 270 deg)
     if v_stream and width and height:
@@ -315,4 +396,8 @@ def probe_media(path: Path | str) -> MediaProbeInfo:
         has_audio=a_stream is not None,
         sample_rate=int(a_stream["sample_rate"]) if a_stream and a_stream.get("sample_rate") else None,
         channels=int(a_stream["channels"]) if a_stream and a_stream.get("channels") else None,
+        video_codec=str(v_stream.get("codec_name")) if v_stream and v_stream.get("codec_name") else None,
+        pix_fmt=str(v_stream.get("pix_fmt")) if v_stream and v_stream.get("pix_fmt") else None,
+        coded_width=coded_width,
+        coded_height=coded_height,
     )

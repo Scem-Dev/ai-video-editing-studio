@@ -313,10 +313,11 @@ def _transcribe_mp3_with_gemini(
     project_id: str | None = None,
     context_hint: str | None = None,
 ) -> tuple[str, str, list[TranslatedSegmentSpan], list[WordTimestamp]]:
-    """Drift-free silence-chunked (<=55s) multilingual STT + English translation via non-lite Gemini 3.8 Flash Flex."""
+    """Drift-free silence-chunked (<=55s) multilingual STT + English translation via Gemini 3.x (Flex -> Std fallback)."""
     settings = get_settings()
-    raw_models = [settings.gemini_model_transcribe, "gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash"]
-    models_to_try = list(dict.fromkeys(m for m in raw_models if m and "lite" not in m.lower())) or ["gemini-3.8-flash"]
+    # Respect configured `GEMINI_MODEL_TRANSCRIBE` FIRST (>=3.8 non-lite only!)
+    raw_models = [settings.gemini_model_transcribe, "gemini-3.8-flash"]
+    models_to_try = list(dict.fromkeys(m for m in raw_models if m and "2.5" not in m and "2.0" not in m))
     provider = GeminiAIProvider(default_model=models_to_try[0])
 
     chunks = _plan_silence_chunks(duration_sec, silences or [])
@@ -389,25 +390,24 @@ def _transcribe_mp3_with_gemini(
 
 
 def _resolve_whisper_device(requested: str) -> tuple[str, str]:
+    from app.core.hardware_profile import get_hardware_profile
+
     settings = get_settings()
     if requested in ("cpu", "cuda"):
         return requested, settings.whisper_compute_type
-    try:
-        import torch  # type: ignore[import-not-found]
-
-        if torch.cuda.is_available():
-            return "cuda", "float16"
-    except ImportError:
-        pass
-    return "cpu", "int8"
+    hw = get_hardware_profile()
+    return hw.whisper_device, hw.whisper_compute_type
 
 
 @lru_cache(maxsize=2)
 def _get_cached_whisper_model(model_size: str, device: str, compute_type: str):
     """Load Faster-Whisper model ONCE and reuse across all clips in a project."""
+    from app.core.hardware_profile import get_hardware_profile, register_venv_nvidia_dll_dirs
+
+    register_venv_nvidia_dll_dirs()
     from faster_whisper import WhisperModel
 
-    cpu_threads = max(2, min(8, os.cpu_count() or 4))
+    cpu_threads = get_hardware_profile().whisper_cpu_threads
     return WhisperModel(
         model_size,
         device=device,
@@ -417,15 +417,34 @@ def _get_cached_whisper_model(model_size: str, device: str, compute_type: str):
 
 
 def _transcribe_with_faster_whisper(audio_path: Path, asset_id: str) -> tuple[str, list[WordTimestamp]]:
+    from app.core.vram_scheduler import vram_scheduler
+
     settings = get_settings()
     device, compute_type = _resolve_whisper_device(settings.whisper_device)
-    model = _get_cached_whisper_model(settings.whisper_model_size, device, compute_type)
-    segments, info = model.transcribe(
-        str(audio_path),
-        word_timestamps=True,
-        vad_filter=True,
-        beam_size=1,
-    )
+    if device == "cuda":
+        vram_scheduler.acquire_stage("whisper")
+        vram_scheduler.register_release_hook("whisper", _get_cached_whisper_model.cache_clear)
+    try:
+        model = _get_cached_whisper_model(settings.whisper_model_size, device, compute_type)
+        segments_iter, info = model.transcribe(
+            str(audio_path),
+            word_timestamps=True,
+            vad_filter=True,
+            beam_size=1,
+        )
+        segments = list(segments_iter)
+    except Exception as exc:  # noqa: BLE001
+        if device != "cuda":
+            raise
+        # Seamless runtime fallback to multi-core CPU `int8` if CUDA/cuBLAS DLLs are missing on this host
+        model = _get_cached_whisper_model(settings.whisper_model_size, "cpu", "int8")
+        segments_iter, info = model.transcribe(
+            str(audio_path),
+            word_timestamps=True,
+            vad_filter=True,
+            beam_size=1,
+        )
+        segments = list(segments_iter)
 
     words: list[WordTimestamp] = []
     idx = 0

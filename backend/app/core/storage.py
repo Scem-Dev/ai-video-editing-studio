@@ -57,14 +57,20 @@ def register_project_workspace_dir(project_id: str, workspace_dir: str | Path | 
         _PROJECT_WORKSPACE_CACHE.pop(project_id, None)
 
 
-def get_drive_free_gb(target_path: Path) -> float:
+def get_drive_free_gb(target_path: Path) -> float | None:
+    from app.core.drive_resolver import is_drive_root_available, safe_exists
+
+    if not is_drive_root_available(target_path):
+        return None
     probe = target_path
-    while not probe.exists() and probe.parent != probe:
+    while not safe_exists(probe) and probe.parent != probe:
         probe = probe.parent
+    if not safe_exists(probe):
+        return None
     try:
         return round(shutil.disk_usage(probe).free / (1024**3), 2)
     except OSError:
-        return 999.0
+        return None
 
 
 def is_on_windows_system_drive(target_path: Path) -> bool:
@@ -109,19 +115,28 @@ class StorageManager:
             (self.root / sub).mkdir(parents=True, exist_ok=True)
 
     def _resolve_project_base(self, project_id: str) -> Path:
-        custom = _PROJECT_WORKSPACE_CACHE.get(project_id)
-        if custom is None:
-            try:
-                from app.db.database import SessionLocal
+        from app.core.drive_resolver import reconcile_project_drives, safe_is_dir
 
-                with SessionLocal() as db:
-                    proj = db.get(Project, project_id)
-                    ws = getattr(proj, "workspace_dir", None) if proj else None
+        custom = _PROJECT_WORKSPACE_CACHE.get(project_id)
+        if custom is not None and safe_is_dir(custom):
+            return custom
+
+        try:
+            from app.db.database import SessionLocal
+
+            with SessionLocal() as db:
+                proj = db.get(Project, project_id)
+                ws = getattr(proj, "workspace_dir", None) if proj else None
+                if ws:
+                    ws_p = Path(ws)
+                    if not safe_is_dir(ws_p) and proj is not None:
+                        reconcile_project_drives(db, proj)
+                        ws = getattr(proj, "workspace_dir", None)
                     if ws:
                         custom = Path(ws).resolve()
                         _PROJECT_WORKSPACE_CACHE[project_id] = custom
-            except Exception:  # noqa: BLE001
-                custom = None
+        except Exception:  # noqa: BLE001
+            pass
         return custom if custom is not None else (self.root / "projects" / project_id)
 
     @staticmethod
@@ -194,7 +209,14 @@ class StorageManager:
         }
 
     def project_dir(self, project_id: str) -> Path:
+        from app.core.drive_resolver import is_drive_root_available
+
         base = self._resolve_project_base(project_id)
+        if not is_drive_root_available(base):
+            raise RuntimeError(
+                f"External drive for project storage is currently disconnected: {base}. "
+                "Plug in the external hard disk and refresh or click 'Scan External Drives'."
+            )
         for sub in ("raw", "proxies", "synced", "artifacts", "renders", "transcripts", "broll_cache", "_temp"):
             (base / sub).mkdir(parents=True, exist_ok=True)
         return base
@@ -332,7 +354,20 @@ class StorageManager:
         record = db.scalars(stmt).first()
         if not record:
             return None
-        raw = Path(record.file_path).read_text(encoding="utf-8")
+        from app.core.drive_resolver import reconcile_project_drives, resolve_path_across_drives, safe_is_file
+
+        file_p = Path(record.file_path)
+        if not safe_is_file(file_p):
+            proj = db.get(Project, project_id)
+            if proj is not None:
+                reconcile_project_drives(db, proj)
+                db.refresh(record)
+                file_p = Path(record.file_path)
+            if not safe_is_file(file_p):
+                resolved, remapped, _ = resolve_path_across_drives(record.file_path, expect_dir=False)
+                if remapped and resolved is not None:
+                    file_p = resolved
+        raw = file_p.read_text(encoding="utf-8")
         return record, json.loads(raw)
 
     def load_active_master_cut(

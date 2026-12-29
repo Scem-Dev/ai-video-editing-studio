@@ -11,7 +11,14 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
-from app.core.ffmpeg_utils import FFmpegError, escape_filter_path, probe_media, run_ffmpeg, run_ffmpeg_hwaccel
+from app.core.ffmpeg_utils import (
+    FFmpegError,
+    escape_filter_path,
+    probe_media,
+    run_ffmpeg,
+    run_ffmpeg_adaptive_encode,
+    run_ffmpeg_hwaccel,
+)
 from app.schemas.edl import AudioMasteringSettings, EDLClip, MasterCutEDL, Resolution
 from app.schemas.script import ApprovedScriptDocument
 from app.schemas.transcript import (
@@ -216,34 +223,83 @@ def _polish_edl_cut_continuity(
         merged.append(item)
 
     # 3. Drop consecutive duplicate false-start takes (>= 75% word overlap, keeping the cleaner 2nd delivery!)
-    if len(merged) <= 1 or not clips_by_asset:
-        return merged
+    result_ranges = merged
+    if len(merged) > 1 and clips_by_asset:
 
-    def _tokens_for(asset_id: str, s_in: float, s_out: float) -> list[str]:
-        sc = clips_by_asset.get(asset_id)
-        if not sc or not sc.words:
-            return []
-        toks = []
-        for w in sc.words:
-            mid = 0.5 * (w.start_sec + w.end_sec)
-            if s_in - 0.02 <= mid <= s_out + 0.02:
-                c = _norm_tok(w.text)
-                if len(c) >= 2:
-                    toks.append(c)
-        return toks
+        def _tokens_for(asset_id: str, s_in: float, s_out: float) -> list[str]:
+            sc = clips_by_asset.get(asset_id)
+            if not sc or not sc.words:
+                return []
+            toks = []
+            for w in sc.words:
+                mid = 0.5 * (w.start_sec + w.end_sec)
+                if s_in - 0.02 <= mid <= s_out + 0.02:
+                    c = _norm_tok(w.text)
+                    if len(c) >= 2:
+                        toks.append(c)
+            return toks
 
-    deduped: list[tuple[str, str, float, float]] = []
-    for idx, cur in enumerate(merged):
-        if idx + 1 < len(merged):
-            nxt = merged[idx + 1]
-            t_cur = _tokens_for(cur[1], cur[2], cur[3])
-            t_nxt = _tokens_for(nxt[1], nxt[2], nxt[3])
-            if len(t_cur) >= 3 and len(t_nxt) >= 3:
-                overlap = len(set(t_cur) & set(t_nxt)) / float(max(1, min(len(set(t_cur)), len(set(t_nxt)))))
-                if overlap >= 0.78 and (cur[3] - cur[2]) <= (nxt[3] - nxt[2]) * 1.15:
-                    continue
-        deduped.append(cur)
-    return deduped or merged
+        deduped: list[tuple[str, str, float, float]] = []
+        for idx, cur in enumerate(merged):
+            if idx + 1 < len(merged):
+                nxt = merged[idx + 1]
+                t_cur = _tokens_for(cur[1], cur[2], cur[3])
+                t_nxt = _tokens_for(nxt[1], nxt[2], nxt[3])
+                if len(t_cur) >= 3 and len(t_nxt) >= 3:
+                    overlap = len(set(t_cur) & set(t_nxt)) / float(max(1, min(len(set(t_cur)), len(set(t_nxt)))))
+                    if overlap >= 0.78 and (cur[3] - cur[2]) <= (nxt[3] - nxt[2]) * 1.15:
+                        continue
+            deduped.append(cur)
+        result_ranges = deduped or merged
+
+    # 4. Final-Cut Ending Polish:
+    #    (a) Trim trailing 1-4 word dangling sentence starts that begin after a >=0.35s pause following
+    #        sentence-ending punctuation (. ! ? । ॥) and never finish their thought (e.g. "Taj Mahal only...").
+    #    (b) Give the final spoken word a clean +0.20s breath tail so the closing syllable is NEVER chopped off!
+    if result_ranges and clips_by_asset:
+        f_seg, f_asset, f_in, f_out = result_ranges[-1]
+        sc = clips_by_asset.get(f_asset)
+        max_dur = float(asset_durations.get(f_asset) or f_out)
+        if sc and sc.words:
+            kept_in_final = [
+                (i_w, w)
+                for i_w, w in enumerate(sc.words)
+                if w.id not in excl and (f_in - 0.04) <= (0.5 * (w.start_sec + w.end_sec)) <= (f_out + 0.04)
+            ]
+            if kept_in_final:
+                _sent_end = (".", "!", "?", "।", "॥")
+                last_kept_idx, last_kept_w = kept_in_final[-1]
+                # (a) Check for dangling 1-4 word unfinished clause after a completed sentence + pause
+                if not last_kept_w.text.rstrip().endswith(_sent_end) and len(kept_in_final) >= 4:
+                    for pos_k in range(len(kept_in_final) - 2, max(-1, len(kept_in_final) - 6), -1):
+                        _, cand_w = kept_in_final[pos_k]
+                        next_in_final = kept_in_final[pos_k + 1][1]
+                        trailing_cnt = len(kept_in_final) - 1 - pos_k
+                        pause_after = next_in_final.start_sec - cand_w.end_sec
+                        if (
+                            1 <= trailing_cnt <= 4
+                            and cand_w.text.rstrip().endswith(_sent_end)
+                            and pause_after >= 0.35
+                            and (cand_w.end_sec - f_in) >= 1.0
+                        ):
+                            safe_trim = min(max_dur, next_in_final.start_sec - 0.05, cand_w.end_sec + 0.18)
+                            f_out = round(max(f_in + 0.25, safe_trim), 4)
+                            kept_in_final = kept_in_final[: pos_k + 1]
+                            last_kept_idx, last_kept_w = kept_in_final[-1]
+                            break
+
+                # (b) Ensure clean +0.20s breath tail after final kept word without bleeding into next spoken word
+                tail_cap = max_dur
+                if last_kept_idx + 1 < len(sc.words):
+                    nxt_src_w = sc.words[last_kept_idx + 1]
+                    if nxt_src_w.start_sec > last_kept_w.end_sec:
+                        tail_cap = min(tail_cap, max(last_kept_w.end_sec + 0.06, nxt_src_w.start_sec - 0.05))
+                desired_out = min(tail_cap, last_kept_w.end_sec + 0.20)
+                if desired_out > f_out:
+                    f_out = round(desired_out, 4)
+                result_ranges[-1] = (f_seg, f_asset, f_in, f_out)
+
+    return result_ranges
 
 
 def build_master_cut_edl(
@@ -614,25 +670,11 @@ def stabilize_handheld_video_ffmpeg(
             f"crop=black:maxshift={int(maxshift_px)}:maxangle=0.06,"
             f"unsharp=5:5:0.45:3:3:0.0"
         )
-        run_ffmpeg(
-            [
-                "-y",
-                "-i",
-                str(in_path),
-                "-vf",
-                vf_stab,
-                "-c:v",
-                "libx264",
-                "-preset",
-                "veryfast",
-                "-crf",
-                "19",
-                "-pix_fmt",
-                "yuv420p",
-                "-c:a",
-                "copy",
-                str(out_path),
-            ],
+        run_ffmpeg_adaptive_encode(
+            ["-y", "-i", str(in_path), "-vf", vf_stab],
+            ["-c:a", "copy", str(out_path)],
+            quality="veryfast",
+            crf=19,
             timeout=max(360, int(dur * 20)),
             expected_duration_sec=dur,
             on_time_progress=(
@@ -807,7 +849,7 @@ def render_a_roll(
                     )
 
             # Use `.mkv` with uncompressed `pcm_s16le` audio to eliminate per-cut AAC priming delay drift!
-            run_ffmpeg_hwaccel(
+            run_ffmpeg_adaptive_encode(
                 [
                     "-y",
                     "-fflags",
@@ -826,12 +868,8 @@ def render_a_roll(
                     vf,
                     "-af",
                     ",".join(af_parts),
-                    "-c:v",
-                    "libx264",
-                    "-preset",
-                    "ultrafast",
-                    "-crf",
-                    "19",
+                ],
+                [
                     "-max_muxing_queue_size",
                     "4096",
                     "-fps_mode",
@@ -840,8 +878,6 @@ def render_a_roll(
                     str(fps),
                     "-g",
                     str(fps),
-                    "-pix_fmt",
-                    "yuv420p",
                     "-c:a",
                     "pcm_s16le",
                     "-ar",
@@ -850,6 +886,10 @@ def render_a_roll(
                     "2",
                     str(seg_file),
                 ],
+                quality="ultrafast",
+                crf=19,
+                long_edge=max(w, h),
+                hwaccel_decode=True,
                 timeout=max(600, int(dur * 20)),
                 expected_duration_sec=eff_dur,
                 on_time_progress=_on_cut_ff_progress if on_progress else None,

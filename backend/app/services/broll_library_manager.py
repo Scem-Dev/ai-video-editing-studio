@@ -555,12 +555,26 @@ def _describe_visual_with_vision(
         }
         if billing_cfg.service_tier == "flex":
             cfg_kwargs["service_tier"] = "flex"
+        model_name = settings.gemini_model_fast or "gemini-3.8-flash"
         resp = client.models.generate_content(
-            model=settings.gemini_model_fast or "gemini-2.5-flash",
+            model=model_name,
             contents=parts,
             config=types.GenerateContentConfig(**cfg_kwargs),
         )
-        parsed = json.loads((getattr(resp, "text", "") or "{}").strip())
+        raw_txt = (getattr(resp, "text", "") or "{}").strip()
+        from app.core.cost_tracker import record_generate_content_usage
+
+        record_generate_content_usage(
+            resp,
+            model=model_name,
+            stage="media_indexer",
+            prompt_chars=len(v_prompt),
+            output_chars=len(raw_txt),
+            image_count=len(jpeg_frames[:3]),
+            service_tier=billing_cfg.service_tier,
+            note=f"B-roll library Vision metadata ({filename})",
+        )
+        parsed = json.loads(raw_txt)
         if isinstance(parsed, dict):
             pr_txt = str(parsed.get("prompt") or fallback_prompt).strip()[:220]
             sp_txt = str(parsed.get("spoken_transcript") or "").strip()[:220]

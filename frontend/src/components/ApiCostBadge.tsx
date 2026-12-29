@@ -1,9 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Coins, ChevronDown, ChevronUp, Sparkles, RefreshCw } from "lucide-react";
-import { api } from "@/lib/api";
-import type { UsageSummary } from "@/lib/schemas";
+import { useLiveApiUsage } from "@/lib/useLiveApiUsage";
 
 interface ApiCostBadgeProps {
   projectId?: string;
@@ -24,7 +23,11 @@ const STAGE_LABELS: Record<string, string> = {
   skill_synthesis: "Stage 4 · Learned Graphic Skill",
   creative_director: "Stage 4B · Creative Director",
   ai_broll_image: "Stage 4B · AI B-Roll Images",
+  ai_broll_match: "Stage 4B · AI B-Roll Semantic Match",
+  brand_references: "Stage 1 · Brand Reference Vision",
+  vector_vault: "Vector Vault · AI SVG Icon",
   qa_critic: "Stage 5 · Multimodal QA Critic",
+  full_autopilot: "Autopilot · AI Call",
   general: "General AI Call",
 };
 
@@ -40,26 +43,21 @@ function fmtInr(val: number): string {
 }
 
 export function ApiCostBadge({ projectId, refreshTrigger = 0 }: ApiCostBadgeProps) {
-  const [usage, setUsage] = useState<UsageSummary | null>(null);
+  const { usage, latestEntry, lastUpdateAt, connected, refreshing, refresh } = useLiveApiUsage(
+    projectId,
+    refreshTrigger
+  );
   const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
   const [includeGst, setIncludeGst] = useState(true);
+  const [flashActive, setFlashActive] = useState(false);
 
-  const loadUsage = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await api.getUsage(projectId);
-      setUsage(data);
-    } catch {
-      // Keep UI quiet if backend hasn't restarted yet
-    } finally {
-      setLoading(false);
-    }
-  }, [projectId]);
-
+  // Brief live pulse + delta pill whenever a new AI reply cost arrives over SSE
   useEffect(() => {
-    loadUsage();
-  }, [loadUsage, refreshTrigger]);
+    if (!lastUpdateAt || !latestEntry) return;
+    setFlashActive(true);
+    const t = setTimeout(() => setFlashActive(false), 3800);
+    return () => clearTimeout(t);
+  }, [lastUpdateAt, latestEntry]);
 
   if (!usage) {
     return null;
@@ -69,6 +67,15 @@ export function ApiCostBadge({ projectId, refreshTrigger = 0 }: ApiCostBadgeProp
   const projInrShown =
     includeGst && hasGst ? usage.project_total_inr_with_gst || usage.project_total_inr : usage.project_total_inr;
   const totalInrShown = includeGst && hasGst ? usage.total_inr_with_gst || usage.total_inr : usage.total_inr;
+  const latestDeltaInr = latestEntry
+    ? includeGst && hasGst
+      ? (latestEntry.cost_inr_with_gst ?? latestEntry.cost_inr ?? 0)
+      : (latestEntry.cost_inr ?? 0)
+    : 0;
+  const showDeltaPill =
+    flashActive &&
+    Boolean(latestEntry) &&
+    (!projectId || !latestEntry?.project_id || latestEntry.project_id === projectId);
 
   return (
     <div className="relative">
@@ -77,12 +84,28 @@ export function ApiCostBadge({ projectId, refreshTrigger = 0 }: ApiCostBadgeProp
         onClick={() => {
           const next = !open;
           setOpen(next);
-          if (next) loadUsage();
+          if (next) void refresh();
         }}
-        className="inline-flex items-center gap-2 rounded-full border border-emerald-500/35 bg-emerald-950/30 px-3.5 py-1.5 text-xs font-medium text-emerald-200 transition hover:border-emerald-400/60 hover:bg-emerald-950/50"
-        title="Click to inspect Google AI Studio Paid Tier token, thinking & GST cost breakdown"
+        className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium text-emerald-200 transition ${
+          showDeltaPill
+            ? "border-emerald-400 bg-emerald-900/50 ring-2 ring-emerald-400/40"
+            : "border-emerald-500/35 bg-emerald-950/30 hover:border-emerald-400/60 hover:bg-emerald-950/50"
+        }`}
+        title={
+          connected
+            ? "Live SSE connected — updates immediately as each AI reply arrives. Click for breakdown."
+            : "Click to inspect Google AI Studio Paid Tier token, thinking & GST cost breakdown"
+        }
       >
-        <Coins className="h-3.5 w-3.5 text-emerald-400" />
+        <span className="relative flex h-3.5 w-3.5 items-center justify-center">
+          <Coins className="h-3.5 w-3.5 text-emerald-400" />
+          {connected && (
+            <span
+              className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-emerald-400"
+              title="Live cost stream active"
+            />
+          )}
+        </span>
         {usage.active_service_tier === "flex" && (
           <span className="rounded-full bg-amber-500/20 border border-amber-400/50 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
             FLEX -50%
@@ -107,6 +130,17 @@ export function ApiCostBadge({ projectId, refreshTrigger = 0 }: ApiCostBadgeProp
             </span>
             <span className="mx-1.5 text-slate-500">·</span>
             <span>{usage.call_count} calls</span>
+          </span>
+        )}
+        {showDeltaPill && latestEntry && (
+          <span
+            className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+              latestEntry.cached
+                ? "bg-indigo-500/25 text-indigo-200"
+                : "bg-emerald-500/25 text-emerald-100"
+            }`}
+          >
+            {latestEntry.cached ? "⚡ Cached ₹0" : `+${fmtInr(latestDeltaInr)}`}
           </span>
         )}
         {open ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
@@ -152,11 +186,11 @@ export function ApiCostBadge({ projectId, refreshTrigger = 0 }: ApiCostBadgeProp
               )}
               <button
                 type="button"
-                onClick={loadUsage}
+                onClick={() => void refresh()}
                 className="rounded-lg border border-slate-800 bg-slate-900 p-1.5 text-slate-300 hover:text-white"
                 title="Refresh API costs"
               >
-                <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+                <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
               </button>
             </div>
           </div>

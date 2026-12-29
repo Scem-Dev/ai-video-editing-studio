@@ -338,11 +338,18 @@ async def import_local_media_path(
     internal_c_proj = (storage.root / "projects" / project_id).resolve()
     needs_bind = not cur_ws or Path(cur_ws).resolve() == internal_c_proj
     if needs_bind:
+        from app.core.drive_resolver import get_volume_identity, write_project_manifest
+
         auto_ws = compute_studio_subfolder_inside_original(orig_folder, project.name, project.id)
         project.workspace_dir = str(auto_ws)
+        vol = get_volume_identity(orig_folder)
+        if vol:
+            project.workspace_volume_serial = vol.volume_serial
+            project.workspace_volume_label = vol.volume_label
         db.commit()
         register_project_workspace_dir(project.id, auto_ws)
         storage.project_dir(project.id)
+        write_project_manifest(project, auto_ws)
         if internal_c_proj.is_dir() and internal_c_proj != auto_ws.resolve():
             shutil.rmtree(internal_c_proj, ignore_errors=True)
 

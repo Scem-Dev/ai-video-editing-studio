@@ -324,6 +324,19 @@ async def compose_and_render_selected_shorts(
     color_palette_id = getattr(project, "color_palette_id", "auto") or "auto"
 
     def _run_batch_compose_render(on_progress: ProgressCallback) -> dict:
+        _pool_holder: list[Any] = []
+        try:
+            return _run_batch_compose_render_inner(on_progress, _pool_holder)
+        finally:
+            for _p in _pool_holder:
+                _p.shutdown(wait=True, cancel_futures=True)
+
+    def _run_batch_compose_render_inner(on_progress: ProgressCallback, _pool_holder: list[Any]) -> dict:
+        from concurrent.futures import Future, ThreadPoolExecutor, wait
+        import threading
+
+        from app.core.hardware_profile import get_hardware_profile
+        from app.core.queue import JobCancelledError, check_not_cancelled
         from app.schemas.edl import Resolution
         from app.services.storyboard_agent import generate_storyboard
         from app.services.visual_analysis import analyze_video_visuals
@@ -337,7 +350,36 @@ async def compose_and_render_selected_shorts(
         round_skill_counts: dict[str, int] = {}
         round_broll_usage: dict[str, int] = {}
 
+        hw = get_hardware_profile()
+        render_workers = max(1, int(getattr(hw, "batch_render_workers", 1))) if (render_final and total > 1) else 1
+        results_lock = threading.Lock()
+        prog_lock = threading.Lock()
+        highest_p = [0.0]
+
+        def _safe_progress(pct: float, msg: str) -> None:
+            with prog_lock:
+                eff_p = max(highest_p[0], min(0.99, float(pct)))
+                highest_p[0] = eff_p
+            on_progress(round(eff_p, 3), msg)
+
+        render_pool = (
+            ThreadPoolExecutor(max_workers=render_workers, thread_name_prefix="gpu-batch-render")
+            if render_workers > 1
+            else None
+        )
+        if render_pool is not None:
+            _pool_holder.append(render_pool)
+        pending_renders: list[Future] = []
+
+        def _drain_one_render_if_busy() -> None:
+            while len(pending_renders) >= render_workers * 2:
+                done_set, _ = wait(pending_renders, return_when="FIRST_COMPLETED")
+                for fut in done_set:
+                    pending_renders.remove(fut)
+                    fut.result()  # propagate JobCancelledError cleanly
+
         for idx, item in enumerate(targets):
+            check_not_cancelled()
             mc_ver = int(item["master_cut_version"])
             meta = item["edl_meta"]
             edl_data = item["edl_data"]
@@ -560,116 +602,158 @@ async def compose_and_render_selected_shorts(
                 comp_ver = comp_rec.version
 
             if render_final:
-
-                def _sub_prog(p: float, m: str, _b=base_p, _s=span_p, _i=idx + 1, _t=total, _tl=title):
-                    on_progress(round(min(0.99, _b + _s * (0.58 + 0.32 * p)), 3), f"[{_i}/{_t}] {_tl}: {m}")
-
-                out_mp4 = storage.renders_dir(project_id) / f"final_v{comp_ver}.mp4"
-                proxy_mp4 = storage.proxies_dir(project_id) / f"final_v{comp_ver}_proxy.mp4"
-                try:
-                    stats = render_composition(
-                        master_file,
-                        comp,
-                        out_mp4,
-                        registry=registry,
-                        visual_analysis=va,
-                        stitched_transcript=st_doc,
-                        proxy_path=proxy_mp4,
-                        apply_placement_solver=False,
-                        subtitles_enabled=subtitles_enabled,
-                        subtitle_mode=subtitle_mode,
-                        on_progress=_sub_prog,
-                    )
-                except Exception as render_exc:  # noqa: BLE001
-                    # Never let one Short's render/cleanup error crash the entire batch!
-                    failed_shorts.append({"short_id": item["short_id"], "title": title, "error": str(render_exc)[:240]})
-                    gc.collect()
-                    continue
-                # Export full master -> Final_Edited_Videos/ + <20MB copy -> AI_Check_Under_20MB/ (just like Autopilot!)
-                try:
-                    from app.services.export_delivery import (
-                        deliver_rendered_video_to_working_folders,
-                        resolve_project_delivery_folders,
-                    )
-
-                    on_progress(
-                        round(min(0.99, base_p + span_p * 0.92), 3),
-                        f"[{idx + 1}/{total}] Exporting Master & <20MB AI Check copy: {title}...",
-                    )
-                    with SessionLocal() as inner_db:
-                        proj_del = inner_db.get(Project, project_id)
-                        assets_del = list(
-                            inner_db.scalars(select(MediaAsset).where(MediaAsset.project_id == project_id)).all()
+                def _render_and_deliver_short(
+                    *,
+                    _idx: int = idx,
+                    _item: dict = item,
+                    _title: str = title,
+                    _base_p: float = base_p,
+                    _span_p: float = span_p,
+                    _master_file: Path = master_file,
+                    _comp: CompositionDocument = comp,
+                    _comp_ver: int = comp_ver,
+                    _comp_rec_id: str = comp_rec_id,
+                    _va: VisualAnalysisDocument | None = va,
+                    _st_doc: TranscriptDocument = st_doc,
+                    _target_res: Resolution = target_res,
+                    _edl_data: Any = edl_data,
+                    _broll_dir_b: Path | None = broll_dir_b,
+                ) -> None:
+                    def _sub_prog(p: float, m: str) -> None:
+                        _safe_progress(
+                            _base_p + _span_p * (0.58 + 0.32 * p),
+                            f"[{_idx + 1}/{total}] {_title}: {m}",
                         )
-                    if proj_del is not None:
-                        del_dirs = resolve_project_delivery_folders(proj_del, assets_del, storage)
-                        del_info = deliver_rendered_video_to_working_folders(
+
+                    out_mp4 = storage.renders_dir(project_id) / f"final_v{_comp_ver}.mp4"
+                    proxy_mp4 = storage.proxies_dir(project_id) / f"final_v{_comp_ver}_proxy.mp4"
+                    try:
+                        stats = render_composition(
+                            _master_file,
+                            _comp,
                             out_mp4,
-                            title=title,
-                            index=idx + 1,
-                            working_dir=del_dirs["working_dir"],
-                            stitched_transcript=st_doc,
+                            registry=registry,
+                            visual_analysis=_va,
+                            stitched_transcript=_st_doc,
+                            proxy_path=proxy_mp4,
+                            apply_placement_solver=False,
                             subtitles_enabled=subtitles_enabled,
                             subtitle_mode=subtitle_mode,
-                            max_ai_check_mb=float(req_batch.max_ai_check_mb),
+                            on_progress=_sub_prog,
                         )
-                        stats.update(del_info)
-                        rendered_q = _infer_render_quality_tag(target_res.width, target_res.height)
-                        stats["render_quality"] = rendered_q
-                        stats["target_hq_quality"] = eff_opts.master_quality
-                        stats["awaiting_hq_upgrade"] = bool(
-                            rendered_q == "720p" and eff_opts.master_quality in ("1080p", "4k")
+                    except JobCancelledError:
+                        raise
+                    except Exception as render_exc:  # noqa: BLE001
+                        # Never let one Short's render/cleanup error crash the entire batch!
+                        with results_lock:
+                            failed_shorts.append(
+                                {"short_id": _item["short_id"], "title": _title, "error": str(render_exc)[:240]}
+                            )
+                        gc.collect()
+                        return
+
+                    # Export full master -> Final_Edited_Videos/ + <20MB copy -> AI_Check_Under_20MB/
+                    try:
+                        from app.services.export_delivery import (
+                            deliver_rendered_video_to_working_folders,
+                            resolve_project_delivery_folders,
                         )
-                        if eff_opts.export_davinci_package:
-                            try:
-                                from app.schemas.edl import MasterCutEDL
-                                from app.services.davinci_exporter import export_davinci_resolve_package
 
-                                edl_obj = MasterCutEDL.model_validate(edl_data) if isinstance(edl_data, dict) else None
-                                asset_map = {
-                                    a.id: Path(a.original_path)
-                                    for a in assets_del
-                                    if a.original_path and Path(a.original_path).is_file()
-                                }
-                                pkg_dir = (
-                                    del_dirs["davinci_exports_dir"]
-                                    / f"{Path(del_info['final_path']).stem}_DaVinci_Resolve"
-                                )
-                                dv = export_davinci_resolve_package(
-                                    package_dir=pkg_dir,
-                                    project_name=title,
-                                    edl=edl_obj,
-                                    composition=comp,
-                                    asset_paths=asset_map,
-                                    a_roll_path=master_file,
-                                    stitched_transcript=st_doc,
-                                    visual_analysis=va,
-                                    registry=registry,
-                                    subtitles_enabled=subtitles_enabled,
-                                    subtitle_mode=subtitle_mode,
-                                    broll_folder=broll_dir_b,
-                                    working_folder=del_dirs["working_dir"],
-                                    render_alpha_overlays=True,
-                                )
-                                stats["davinci_package_dir"] = str(dv.get("package_dir") or "")
-                                stats["davinci_fcpxml_path"] = str(dv.get("fcpxml_path") or "")
-                            except Exception:  # noqa: BLE001
-                                pass
-                except Exception:  # noqa: BLE001
-                    pass
+                        _safe_progress(
+                            _base_p + _span_p * 0.92,
+                            f"[{_idx + 1}/{total}] Exporting Master & <20MB AI Check copy: {_title}...",
+                        )
+                        with SessionLocal() as inner_db:
+                            proj_del = inner_db.get(Project, project_id)
+                            assets_del = list(
+                                inner_db.scalars(select(MediaAsset).where(MediaAsset.project_id == project_id)).all()
+                            )
+                        if proj_del is not None:
+                            del_dirs = resolve_project_delivery_folders(proj_del, assets_del, storage)
+                            del_info = deliver_rendered_video_to_working_folders(
+                                out_mp4,
+                                title=_title,
+                                index=_idx + 1,
+                                working_dir=del_dirs["working_dir"],
+                                stitched_transcript=_st_doc,
+                                subtitles_enabled=subtitles_enabled,
+                                subtitle_mode=subtitle_mode,
+                                max_ai_check_mb=float(req_batch.max_ai_check_mb),
+                            )
+                            stats.update(del_info)
+                            rendered_q = _infer_render_quality_tag(_target_res.width, _target_res.height)
+                            stats["render_quality"] = rendered_q
+                            stats["target_hq_quality"] = eff_opts.master_quality
+                            stats["awaiting_hq_upgrade"] = bool(
+                                rendered_q == "720p" and eff_opts.master_quality in ("1080p", "4k")
+                            )
+                            if eff_opts.export_davinci_package:
+                                try:
+                                    from app.schemas.edl import MasterCutEDL
+                                    from app.services.davinci_exporter import export_davinci_resolve_package
 
-                with SessionLocal() as inner_db:
-                    rec = inner_db.get(ArtifactVersion, comp_rec_id)
-                    if rec:
-                        rec.metadata_json = json.dumps(stats)
-                    proj = inner_db.get(Project, project_id)
-                    if proj:
-                        proj.current_stage = max(proj.current_stage, 6)
-                        proj.status = f"rendered_batch_{len(completed_shorts) + 1}"
-                        inner_db.commit()
+                                    edl_obj = (
+                                        MasterCutEDL.model_validate(_edl_data) if isinstance(_edl_data, dict) else None
+                                    )
+                                    asset_map = {
+                                        a.id: Path(a.original_path)
+                                        for a in assets_del
+                                        if a.original_path and Path(a.original_path).is_file()
+                                    }
+                                    pkg_dir = (
+                                        del_dirs["davinci_exports_dir"]
+                                        / f"{Path(del_info['final_path']).stem}_DaVinci_Resolve"
+                                    )
+                                    dv = export_davinci_resolve_package(
+                                        package_dir=pkg_dir,
+                                        project_name=_title,
+                                        edl=edl_obj,
+                                        composition=_comp,
+                                        asset_paths=asset_map,
+                                        a_roll_path=_master_file,
+                                        stitched_transcript=_st_doc,
+                                        visual_analysis=_va,
+                                        registry=registry,
+                                        subtitles_enabled=subtitles_enabled,
+                                        subtitle_mode=subtitle_mode,
+                                        broll_folder=_broll_dir_b,
+                                        working_folder=del_dirs["working_dir"],
+                                        render_alpha_overlays=True,
+                                    )
+                                    stats["davinci_package_dir"] = str(dv.get("package_dir") or "")
+                                    stats["davinci_fcpxml_path"] = str(dv.get("fcpxml_path") or "")
+                                except Exception:  # noqa: BLE001
+                                    pass
+                    except Exception:  # noqa: BLE001
+                        pass
 
-            completed_shorts.append({"short_id": item["short_id"], "composition_version": comp_ver})
-            gc.collect()
+                    with results_lock:
+                        done_n = len(completed_shorts) + 1
+                        completed_shorts.append({"short_id": _item["short_id"], "composition_version": _comp_ver})
+                    with SessionLocal() as inner_db:
+                        rec = inner_db.get(ArtifactVersion, _comp_rec_id)
+                        if rec:
+                            rec.metadata_json = json.dumps(stats)
+                        proj = inner_db.get(Project, project_id)
+                        if proj:
+                            proj.current_stage = max(proj.current_stage, 6)
+                            proj.status = f"rendered_batch_{done_n}"
+                            inner_db.commit()
+                    gc.collect()
+
+                if render_pool is not None:
+                    _drain_one_render_if_busy()
+                    pending_renders.append(render_pool.submit(_render_and_deliver_short))
+                else:
+                    _render_and_deliver_short()
+            else:
+                with results_lock:
+                    completed_shorts.append({"short_id": item["short_id"], "composition_version": comp_ver})
+                gc.collect()
+
+        # Wait for all parallel GPU render workers to finish cleanly
+        for fut in pending_renders:
+            fut.result()
 
         if failed_shorts and not completed_shorts:
             raise RuntimeError(f"All {len(failed_shorts)} Short(s) failed to render: {failed_shorts[0]['error']}")

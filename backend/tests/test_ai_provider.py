@@ -101,3 +101,116 @@ def test_script_director_groups_repeated_takes_and_ranks_clean_take_first():
     # Clean Take 2 (3.2–4.5s) must beat filler Take 1 (0.5–2.2s)
     assert best.start_sec == pytest.approx(3.2)
     assert best.rank == 1
+
+
+def test_config_enforces_min_gemini_38_and_blocks_lite_models():
+    from app.config import Settings, enforce_min_gemini_38_non_lite
+
+    assert enforce_min_gemini_38_non_lite("gemini-3.5-flash-lite") == "gemini-3.8-flash"
+    assert enforce_min_gemini_38_non_lite("gemini-3.8-flash-lite") == "gemini-3.8-flash"
+    assert enforce_min_gemini_38_non_lite("gemini-2.5-flash") == "gemini-3.8-flash"
+    assert enforce_min_gemini_38_non_lite("gemini-3.6-flash") == "gemini-3.8-flash"
+    assert enforce_min_gemini_38_non_lite("gemini-3.8-flash") == "gemini-3.8-flash"
+    assert enforce_min_gemini_38_non_lite("gemini-4-hydrogen") == "gemini-4-hydrogen"
+    assert enforce_min_gemini_38_non_lite("gemini-4-neon") == "gemini-4-neon"
+
+    s = Settings(
+        gemini_model_transcribe="gemini-3.5-flash-lite",
+        gemini_model_storyboard="gemini-2.5-flash",
+        gemini_model_script_director="gemini-4-hydrogen",
+    )
+    assert s.gemini_model_transcribe == "gemini-3.8-flash"
+    assert s.gemini_model_storyboard == "gemini-3.8-flash"
+    assert s.gemini_model_script_director == "gemini-4-hydrogen"
+
+
+def test_gemini_free_tier_first_with_automatic_paid_failover_and_cooldown():
+    from types import SimpleNamespace
+    from app.ai.gemini_provider import (
+        GeminiAIProvider,
+        _parse_free_tier_cooldown_sec,
+        clear_free_tier_cooldowns,
+        get_free_tier_cooldown_snapshot,
+        is_free_tier_available_for_model,
+    )
+    from app.config import Settings
+
+    # 1. Key-pair resolution supports both layouts seamlessly
+    s1 = Settings(gemini_api_key="FREE_KEY", gemini_free_api_key="", gemini_paid_api_key="PAID_KEY")
+    assert s1.resolved_gemini_keys == ("FREE_KEY", "PAID_KEY")
+    s2 = Settings(gemini_free_api_key="FREE_KEY", gemini_api_key="PAID_KEY", gemini_paid_api_key="")
+    assert s2.resolved_gemini_keys == ("FREE_KEY", "PAID_KEY")
+    s3 = Settings(gemini_api_key="SINGLE_KEY", gemini_free_api_key="", gemini_paid_api_key="")
+    assert s3.resolved_gemini_keys == (None, "SINGLE_KEY")
+
+    # 2. Retry hint parsing ("Please retry in 45m36s")
+    cd_sec = _parse_free_tier_cooldown_sec(
+        "Rate limit exceeded for model gemini-3.8-flash (limit: 20 requests per day on Free Tier). Please retry in 45m36s."
+    )
+    assert 45 * 60 + 36 <= cd_sec <= 46 * 60
+
+    # 3. Live failover behavior: Free tried first -> on 429 switches to Paid & cools down ONLY that model
+    clear_free_tier_cooldowns()
+    calls: list[tuple[str, str]] = []
+
+    class _FakeInteractions:
+        def __init__(self, tier_label: str, fail_models: set[str]):
+            self.tier_label = tier_label
+            self.fail_models = fail_models
+
+        def create(self, **kwargs):
+            mdl = kwargs["model"]
+            calls.append((self.tier_label, mdl))
+            if mdl in self.fail_models:
+                raise RuntimeError(
+                    f"Error code: 429 - Rate limit exceeded for model {mdl} "
+                    f"(limit: 20 requests per day on Free Tier). Please retry in 45m36s."
+                )
+            return SimpleNamespace(
+                output_text='{"score": 9, "label": "' + self.tier_label + '"}',
+                usage=SimpleNamespace(input_tokens=100, output_tokens=20),
+            )
+
+    prov = GeminiAIProvider.__new__(GeminiAIProvider)
+    prov.free_api_key = "FREE"
+    prov.paid_api_key = "PAID"
+    prov.api_key = "PAID"
+    prov.default_model = "gemini-3.8-flash"
+    prov._free_client = SimpleNamespace(interactions=_FakeInteractions("free", {"gemini-3.8-flash"}))
+    prov._paid_client = SimpleNamespace(interactions=_FakeInteractions("paid", set()))
+    prov._client = prov._paid_client
+
+    # Call 1 (gemini-3.8-flash): tries Free -> hits 429 -> seamlessly succeeds on Paid!
+    out1 = prov.generate_structured(
+        system_prompt="sys",
+        user_prompt="usr",
+        response_model=_TinySchema,
+        model="gemini-3.8-flash",
+    )
+    assert out1.label == "paid"
+    assert calls == [("free", "gemini-3.8-flash"), ("paid", "gemini-3.8-flash")]
+    assert not is_free_tier_available_for_model("gemini-3.8-flash")
+    assert "gemini-3.8-flash" in get_free_tier_cooldown_snapshot()
+
+    # Call 2 (gemini-3.8-flash): skips cooled-down Free key and goes straight to Paid!
+    calls.clear()
+    out2 = prov.generate_structured(
+        system_prompt="sys",
+        user_prompt="usr",
+        response_model=_TinySchema,
+        model="gemini-3.8-flash",
+    )
+    assert out2.label == "paid"
+    assert calls == [("paid", "gemini-3.8-flash")]
+
+    # Call 3 (different model gemini-4-hydrogen): STILL tries Free key first and succeeds at $0!
+    calls.clear()
+    out3 = prov.generate_structured(
+        system_prompt="sys",
+        user_prompt="usr",
+        response_model=_TinySchema,
+        model="gemini-4-hydrogen",
+    )
+    assert out3.label == "free"
+    assert calls == [("free", "gemini-4-hydrogen")]
+    clear_free_tier_cooldowns()

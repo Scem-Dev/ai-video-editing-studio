@@ -40,6 +40,10 @@ class LearnedStyleBlueprint(BaseModel):
         "handdrawn_sketch_note",
         "gradient_kinetic_stamp",
         "cyber_hud_frame",
+        "liquid_glass_morph",
+        "stop_motion_collage",
+        "kinetic_3d_ribbon",
+        "editorial_magazine_tear",
     ] = "neon_callout_card"
     bg_hex: str = "#0f172a"
     accent_hex: str = "#facc15"

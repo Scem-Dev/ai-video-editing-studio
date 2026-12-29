@@ -98,6 +98,7 @@ class VaultClipEntry(BaseModel):
     detected_face_ids: list[str] = Field(default_factory=list)
     detected_people: list[str] = Field(default_factory=list)
     source_parent_file: str | None = None
+    ai_analyzed: bool = True
     analyzed_at: str = Field(default_factory=lambda: datetime.now(UTC).isoformat())
 
 
@@ -344,12 +345,40 @@ def _write_folder_index(index: FolderVaultIndex, intel_dir: Path) -> None:
 def load_folder_vault_index(folder_path: str | Path | None) -> FolderVaultIndex | None:
     if not folder_path:
         return None
+    from app.core.drive_resolver import resolve_path_across_drives, safe_is_dir
+
     fp = Path(folder_path)
+    if not safe_is_dir(fp):
+        resolved, remapped, _ = resolve_path_across_drives(fp, expect_dir=True)
+        if remapped and resolved is not None:
+            fp = resolved
+        else:
+            return None
+
     idx_file = fp / "_ai_studio_intel" / "folder_index.json"
     if not idx_file.is_file():
         return None
     try:
-        return FolderVaultIndex.model_validate_json(idx_file.read_text(encoding="utf-8"))
+        raw_data = json.loads(idx_file.read_text(encoding="utf-8"))
+        actual_root = fp.resolve()
+        stored_root_str = str(raw_data.get("folder_path") or "").strip() if isinstance(raw_data, dict) else ""
+        if stored_root_str and stored_root_str.rstrip("\\/").lower() != str(actual_root).rstrip("\\/").lower():
+            from app.core.drive_resolver import rewrite_paths_in_json_obj, split_windows_drive
+
+            replacements: list[tuple[str, str]] = [(stored_root_str, str(actual_root))]
+            old_sp = split_windows_drive(stored_root_str)
+            new_sp = split_windows_drive(str(actual_root))
+            if old_sp and new_sp and old_sp[0] != new_sp[0] and old_sp[1].lower() == new_sp[1].lower():
+                replacements.append((old_sp[0], new_sp[0]))
+            raw_data, changed = rewrite_paths_in_json_obj(raw_data, replacements)
+            idx_obj = FolderVaultIndex.model_validate(raw_data)
+            if changed:
+                try:
+                    _write_folder_index(idx_obj, fp / "_ai_studio_intel")
+                except OSError:
+                    pass
+            return idx_obj
+        return FolderVaultIndex.model_validate(raw_data)
     except Exception:  # noqa: BLE001
         return None
 
@@ -386,8 +415,11 @@ def scan_and_index_folder(
     cached_count = 0
 
     for idx, v_file in enumerate(video_files):
+        from app.core.queue import check_not_cancelled
+
+        check_not_cancelled()
         fp_hash = _file_fingerprint(v_file)
-        if fp_hash in existing_by_fp and not force_refresh:
+        if fp_hash in existing_by_fp and existing_by_fp[fp_hash].ai_analyzed and not force_refresh:
             cached = existing_by_fp[fp_hash].model_copy(update={"file_path": str(v_file)})
             entries.append(cached)
             cached_count += 1
@@ -395,7 +427,7 @@ def scan_and_index_folder(
 
         if on_progress:
             on_progress(
-                round(0.65 * (idx / float(total)), 3),
+                round(0.30 * (idx / float(total)), 3),
                 f"Indexing new {category} clip ({idx + 1}/{total}): {v_file.name}...",
             )
 
@@ -511,6 +543,7 @@ def scan_and_index_folder(
             thumbnail_path=thumb_path,
             contact_sheet_path=sheet_path,
             scenes=scene_segments,
+            ai_analyzed=False,
         )
         newly_added_positions.append(len(entries))
         entries.append(entry)
@@ -523,88 +556,59 @@ def scan_and_index_folder(
         and ai.__class__.__name__ != "MockAIProvider"
         and settings.ai_provider.lower() != "mock"
     )
-    remaining_for_batch: list[int] = []
-    if is_live_ai:
-        from app.services.video_broll_segregator import analyze_short_raw_clip_multimodal
 
-        for pos in newly_added_positions:
-            cur = entries[pos]
-            # Watch real short clips (1.2s..16s) in working/broll as compressed 360p/3fps VIDEO+AUDIO
-            # so AI sees smiles, hugs, waving hello, entering rooms, playing, crying, & hears laughter/applause!
-            if cur.folder_category in ("working", "broll") and 1.2 <= cur.duration_sec <= 16.0:
-                mm = analyze_short_raw_clip_multimodal(
-                    Path(cur.file_path),
-                    duration_sec=cur.duration_sec,
-                    scratch_parent=intel_dir,
-                    filename=cur.filename,
-                    project_id=project_id,
-                    provider=ai,
-                )
-                if mm is not None:
-                    unusable_flag = bool(
-                        mm.is_unusable_broll
-                        or mm.clip_kind == "discard_junk"
-                        or mm.domain_category == "unusable"
-                        or int(mm.framing_quality_score or 7) <= 4
-                    )
-                    is_broll_ok = bool(
-                        not unusable_flag and mm.usable_as_broll and mm.clip_kind in ("usable_broll", "reaction_gold")
-                    )
-                    eff_bucket: TriageBucket = (
-                        "pure_broll_silent"
-                        if is_broll_ok
-                        else ("dialogue_clip" if mm.clip_kind == "aroll_dialogue" else cur.triage_bucket)
-                    )
-                    eff_mode = mm.recommended_insert_mode
-                    eff_vol = (
-                        -8.0
-                        if (eff_mode == "cutaway_insert_pause_aroll" or mm.audio_profile == "crowd_applause")
-                        else (-16.0 if eff_mode == "overlay_ducked_sfx" else -60.0)
-                    )
-                    merged_tags = list(
-                        dict.fromkeys(
-                            [
-                                *cur.tags,
-                                mm.clip_kind,
-                                mm.domain_category,
-                                *mm.actions,
-                                *mm.objects_and_decor,
-                                *mm.audio_events,
-                                *mm.tags,
-                            ]
-                        )
-                    )[:24]
-                    entries[pos] = cur.model_copy(
-                        update={
-                            "triage_bucket": eff_bucket,
-                            "usable_as_broll": is_broll_ok,
-                            "domain_category": mm.domain_category,
-                            "framing_quality_score": int(mm.framing_quality_score or 7),
-                            "is_unusable_broll": unusable_flag,
-                            "unusable_reason": str(mm.unusable_reason or "").strip(),
-                            "visual_summary": mm.visual_summary or cur.visual_summary,
-                            "subjects": mm.subjects or cur.subjects,
-                            "emotions": mm.emotions or cur.emotions,
-                            "actions": list(mm.actions),
-                            "objects_and_decor": list(mm.objects_and_decor),
-                            "audio_events": list(mm.audio_events),
-                            "action_energy": mm.action_energy,
-                            "story_beats": list(mm.story_beats),
-                            "safe_for_story_pause": bool(mm.safe_for_story_pause and is_broll_ok),
-                            "tags": merged_tags,
-                            "audio_profile": mm.audio_profile,
-                            "recommended_insert_mode": eff_mode,
-                            "default_volume_db": eff_vol,
-                            "best_start_sec": round(min(cur.duration_sec, max(0.0, mm.best_start_sec)), 3),
-                            "best_end_sec": round(min(cur.duration_sec, max(0.8, mm.best_end_sec)), 3),
-                        }
-                    )
-                    continue
-            remaining_for_batch.append(pos)
+    import contextvars
+    import threading
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    from app.core.hardware_profile import get_hardware_profile
+    from app.core.queue import JobCancelledError, check_not_cancelled
+
+    save_lock = threading.Lock()
+
+    def _persist_incremental_checkpoint() -> None:
+        """Persist all already-analyzed clips to `folder_index.json` so Stop/restart never loses finished AI work."""
+        with save_lock:
+            ready_entries = [e for e in entries if e.ai_analyzed]
+            if not ready_entries:
+                return
+            partial = FolderVaultIndex(
+                folder_path=str(root),
+                folder_category=category,
+                intel_dir=str(intel_dir),
+                total_clips=len(ready_entries),
+                newly_analyzed_count=sum(
+                    1 for p_i in newly_added_positions if entries[p_i].ai_analyzed
+                ),
+                cached_skipped_count=cached_count,
+                dialogue_count=sum(1 for e in ready_entries if e.triage_bucket == "dialogue_clip"),
+                pure_broll_count=sum(1 for e in ready_entries if e.triage_bucket == "pure_broll_silent"),
+                comedy_meme_count=sum(1 for e in ready_entries if e.triage_bucket == "comedy_meme"),
+                clips=ready_entries,
+            )
+            try:
+                _write_folder_index(partial, intel_dir)
+            except OSError:
+                pass
+
+    # Fast Flex contact-sheet batching (6 clips per 1 Flex call, inline JPEGs, up to 3 parallel Flex batches):
+    # avoids waiting 1-by-1 in Google's 1-15 min Flex queue for dozens of individual video uploads!
+    remaining_for_batch: list[int] = list(newly_added_positions) if is_live_ai else []
 
     if is_live_ai and remaining_for_batch:
         batch_size = 6
         batches = [remaining_for_batch[i : i + batch_size] for i in range(0, len(remaining_for_batch), batch_size)]
+        total_batches = len(batches)
+        hw_workers = get_hardware_profile().clip_intel_workers
+        max_batch_workers = max(1, min(3, hw_workers, total_batches))
+
+        if on_progress:
+            on_progress(
+                0.32,
+                f"AI tagging {len(remaining_for_batch)} {category} clip(s) in {total_batches} "
+                f"Flex contact-sheet batch(es) ({max_batch_workers}x parallel, Flex -50%)...",
+            )
+
         sys_p = (
             "You are a precision documentary & commercial video editor cataloging reusable footage & comedy memes. "
             "For each clip contact sheet, return concrete `visual_summary`, `subjects`, `emotions`, `actions` "
@@ -620,15 +624,13 @@ def scan_and_index_folder(
             "most of the frame is an empty stage/wall/floor with a tiny corner subject, a random third-party "
             "business/visiting card, or blurry/accidental camera footage."
         )
-        for b_idx, group in enumerate(batches):
-            if on_progress:
-                on_progress(
-                    round(0.65 + 0.30 * (b_idx / float(max(1, len(batches)))), 3),
-                    f"AI tagging new {category} clips (batch {b_idx + 1}/{len(batches)})...",
-                )
+
+        def _process_one_batch(b_idx: int, group: list[int]) -> tuple[int, int]:
+            check_not_cancelled()
             handles: list[UploadedMediaHandle] = []
             payload: list[dict[str, Any]] = []
             pos_by_id: dict[str, int] = {}
+            tagged_cnt = 0
             try:
                 with api_cost_context(project_id, "clip_intelligence"):
                     for pos in group:
@@ -656,7 +658,7 @@ def scan_and_index_folder(
                             user_prompt=f"Catalog these {len(payload)} clips:\n```json\n{json.dumps(payload)}\n```",
                             response_model=_AIVaultBatchResponse,
                             media=handles,
-                            max_retries=2,
+                            max_retries=1,
                         )
                         for tagged in res.clips:
                             if tagged.clip_id not in pos_by_id:
@@ -723,13 +725,45 @@ def scan_and_index_folder(
                                     "recommended_insert_mode": eff_mode,
                                     "default_volume_db": eff_vol,
                                     "punchline_triggers": tagged.punchline_triggers or cur.punchline_triggers,
+                                    "ai_analyzed": True,
                                 }
                             )
+                            tagged_cnt += 1
+                        _persist_incremental_checkpoint()
+            except JobCancelledError:
+                _persist_incremental_checkpoint()
+                raise
             except Exception:  # noqa: BLE001
                 pass
             finally:
                 for h_item in handles:
                     ai.cleanup_media(h_item)
+            return b_idx, tagged_cnt
+
+        done_batches = 0
+        with ThreadPoolExecutor(max_workers=max_batch_workers) as pool:
+            fut_map = {}
+            for b_idx, grp in enumerate(batches):
+                ctx = contextvars.copy_context()
+                fut_map[pool.submit(ctx.run, _process_one_batch, b_idx, grp)] = b_idx
+
+            for fut in as_completed(fut_map):
+                try:
+                    fut.result()
+                except JobCancelledError:
+                    for pending in fut_map:
+                        pending.cancel()
+                    _persist_incremental_checkpoint()
+                    raise
+                done_batches += 1
+                if on_progress:
+                    on_progress(
+                        round(0.32 + 0.65 * (done_batches / float(total_batches)), 3),
+                        f"AI tagged {category} contact-sheet batch ({done_batches}/{total_batches}, Flex -50%)...",
+                    )
+
+    # Mark all entries complete at the end of a full scan (including mock/offline runs)
+    entries = [e if e.ai_analyzed else e.model_copy(update={"ai_analyzed": True}) for e in entries]
 
     result = FolderVaultIndex(
         folder_path=str(root),
@@ -806,43 +840,19 @@ def detect_broll_windows_in_long_video(
 
 def _cut_broll_subclip_ffmpeg(src: Path, dest: Path, start_sec: float, end_sec: float) -> bool:
     """Cut a frame-exact B-roll sub-clip from a long video into `dest` so no speaker dialogue leaks in."""
+    from app.core.ffmpeg_utils import run_ffmpeg_adaptive_encode
+
     dur = max(0.5, end_sec - start_sec)
     try:
-        r2 = subprocess.run(
-            [
-                "ffmpeg",
-                "-nostdin",
-                "-hide_banner",
-                "-loglevel",
-                "error",
-                "-y",
-                "-ss",
-                f"{start_sec:.3f}",
-                "-i",
-                str(src),
-                "-t",
-                f"{dur:.3f}",
-                "-c:v",
-                "libx264",
-                "-preset",
-                "veryfast",
-                "-crf",
-                "21",
-                "-pix_fmt",
-                "yuv420p",
-                "-c:a",
-                "aac",
-                "-b:a",
-                "128k",
-                "-movflags",
-                "+faststart",
-                str(dest),
-            ],
-            capture_output=True,
+        run_ffmpeg_adaptive_encode(
+            ["-y", "-ss", f"{start_sec:.3f}", "-i", str(src), "-t", f"{dur:.3f}"],
+            ["-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(dest)],
+            quality="veryfast",
+            crf=21,
+            hwaccel_decode=True,
             timeout=120,
-            check=False,
         )
-        return r2.returncode == 0 and dest.is_file() and dest.stat().st_size > 8_192
+        return dest.is_file() and dest.stat().st_size > 8_192
     except Exception:  # noqa: BLE001
         return False
 
@@ -915,9 +925,11 @@ def detect_ai_broll_cuts_in_long_video(
     handle: UploadedMediaHandle | None = None
     try:
         handle = ai.upload_media(img_path, mime_type="image/jpeg")
-        # Non-lite models only: Gemini 3.8 Flash Flex (best quality at intro Flex rate $0.375/1M in) -> 3.6 -> 2.5 Flash
-        models_to_try = [settings.gemini_model_clip_intel, "gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash"]
-        ordered_models = list(dict.fromkeys(m for m in models_to_try if m and "lite" not in m.lower()))
+        # Gemini 3.8 Flash Flex primary (never lite or <3.8 models)
+        models_to_try = [settings.gemini_model_clip_intel, "gemini-3.8-flash"]
+        ordered_models = list(
+            dict.fromkeys(m for m in models_to_try if m and "lite" not in m.lower() and "2.5" not in m and "2.0" not in m)
+        )
         resp: _AIBrollCutResponse | None = None
         with api_cost_context(project_id, "broll_extractor"):
             for mdl in ordered_models:

@@ -1,0 +1,14 @@
+{
+  "skill_name": "Instagram Cutout Collage Stamp",
+  "ai_summary": "12fps stop-motion tactile paper cutout collage card with highlighter swipe.",
+  "layout_archetype": "stop_motion_collage",
+  "bg_hex": "#fcf8ec",
+  "accent_hex": "#f97316",
+  "secondary_hex": "#eab308",
+  "text_hex": "#18181b",
+  "corner_radius": 8,
+  "entrance_motion": "spring_pop",
+  "font_role": "serif_italic",
+  "badge_label": "STORY NOTE",
+  "sample_headline": "THE REAL SECRET"
+}

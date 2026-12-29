@@ -22,6 +22,8 @@ class UploadedMediaHandle:
     remote_id: str | None = None
     duration_sec: float = 0.0
     inline_b64: str | None = None
+    local_path: str | None = None
+    owner_key_tier: str = "paid"
 
 
 class AIValidationError(RuntimeError):

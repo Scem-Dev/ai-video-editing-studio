@@ -126,38 +126,47 @@ def _build_agency_luts() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return b, g, r
 
 
+@lru_cache(maxsize=4)
+def _build_agency_lut_3ch() -> np.ndarray:
+    """Precompute single 3-channel (1, 256, 3) uint8 BGR LUT for single-pass C++ `cv2.LUT`."""
+    b, g, r = _build_agency_luts()
+    return np.stack([b, g, r], axis=1).reshape(1, 256, 3)
+
+
+_AGENCY_VIBRANCE_LUT: np.ndarray = np.clip(
+    np.arange(256, dtype=np.float32) * (1.0 + 0.13 * (1.0 - np.arange(256, dtype=np.float32) / 255.0)),
+    0.0,
+    255.0,
+).astype(np.uint8)
+
+
 @lru_cache(maxsize=8)
-def _agency_studio_vignette(w: int, h: int) -> np.ndarray:
-    """Subtle commercial studio radial vignette (keeps center crisp, gently deepens outer corners by ~11%)."""
+def _agency_studio_vignette_u8(w: int, h: int) -> np.ndarray:
+    """Precomputed uint8 commercial studio radial vignette for vectorized `cv2.multiply` (zero float32 alloc)."""
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
     nx = (xx / float(max(1, w))) * 2.0 - 1.0
     ny = (yy / float(max(1, h))) * 2.0 - 1.0
     r2 = nx * nx + ny * ny
     vig = np.clip(1.0 - 0.11 * (r2**1.35), 0.78, 1.0)
-    return np.repeat(vig[:, :, None], 3, axis=2)
+    vig_u8 = np.clip(vig * 255.0 + 0.5, 0, 255).astype(np.uint8)
+    return cv2.merge([vig_u8, vig_u8, vig_u8])
 
 
 def apply_agency_color_grade(frame_bgr: np.ndarray, strength: float = 0.78) -> np.ndarray:
     """Commercial studio color grade: warm skin midtones, cool shadows, +12% vibrance, micro-clarity & soft vignette."""
     h, w = frame_bgr.shape[:2]
-    b_lut, g_lut, r_lut = _build_agency_luts()
-    graded = np.empty_like(frame_bgr)
-    graded[:, :, 0] = cv2.LUT(frame_bgr[:, :, 0], b_lut)
-    graded[:, :, 1] = cv2.LUT(frame_bgr[:, :, 1], g_lut)
-    graded[:, :, 2] = cv2.LUT(frame_bgr[:, :, 2], r_lut)
+    # 1. Single-pass 3-channel C++ SIMD LUT (replaces 3 sliced LUT calls)
+    graded = cv2.LUT(frame_bgr, _build_agency_lut_3ch())
 
-    # Gentle vibrance boost on mid-saturation pixels (rich studio punch without oversaturating faces)
-    hsv = cv2.cvtColor(graded, cv2.COLOR_BGR2HSV).astype(np.float32)
-    s = hsv[:, :, 1]
-    boost = 1.0 + 0.13 * (1.0 - s / 255.0)
-    hsv[:, :, 1] = np.clip(s * boost, 0.0, 255.0)
-    graded = cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2BGR)
+    # 2. Pure uint8 LUT vibrance boost on HSV S-channel (zero float32 allocation, mathematically identical!)
+    hsv = cv2.cvtColor(graded, cv2.COLOR_BGR2HSV)
+    hsv[:, :, 1] = cv2.LUT(hsv[:, :, 1], _AGENCY_VIBRANCE_LUT)
+    graded = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
 
-    # Subtle studio micro-clarity sharpening + edge vignette so speaker pops cleanly off flat walls
+    # 3. Subtle studio micro-clarity sharpening + vectorized uint8 edge vignette
     blur = cv2.GaussianBlur(graded, (0, 0), sigmaX=1.2)
     sharp = cv2.addWeighted(graded, 1.14, blur, -0.14, 0)
-    vig = _agency_studio_vignette(w, h)
-    polished = np.clip(sharp.astype(np.float32) * vig, 0, 255).astype(np.uint8)
+    polished = cv2.multiply(sharp, _agency_studio_vignette_u8(w, h), scale=1.0 / 255.0)
 
     k = _clamp01(strength)
     if k >= 0.99:

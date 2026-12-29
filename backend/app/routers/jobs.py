@@ -24,6 +24,15 @@ def _ensure_utc(dt: datetime | None) -> datetime:
 
 
 def _to_job_out(job: Job) -> JobOut:
+    from app.core.eta_estimator import eta_registry
+    from app.schemas.media import JobEtaOut
+
+    live_eta = eta_registry.get_live_eta(
+        job.id,
+        status=job.status,
+        progress=job.progress,
+        message=job.message,
+    )
     return JobOut(
         id=job.id,
         project_id=job.project_id,
@@ -33,6 +42,7 @@ def _to_job_out(job: Job) -> JobOut:
         message=job.message,
         result=json.loads(job.result_json) if job.result_json else None,
         error=job.error,
+        eta=JobEtaOut.model_validate(live_eta.model_dump()) if live_eta is not None else None,
         created_at=_ensure_utc(job.created_at),
         updated_at=_ensure_utc(job.updated_at),
     )

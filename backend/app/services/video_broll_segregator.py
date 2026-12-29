@@ -1,7 +1,7 @@
 """True Multimodal Video-AI B-Roll Segregator for long continuous out-of-camera footage.
 
 Watches lightweight 360p/2fps proxy chunks (75s each, 3s overlap) with audio using non-lite
-Gemini Vision (`gemini-3.8-flash` Flex -> `gemini-3.6-flash` -> `gemini-2.5-flash`) to
+Gemini Vision (`gemini-3.8-flash` Flex) to
 accurately segregate reusable B-roll & reaction highlights from continuous raw recordings,
 cut them frame-accurately into the Shared B-Roll Folder, and remember source fingerprints so
 any clip the user manually deletes from the folder is NEVER resurrected on future scans.
@@ -10,6 +10,7 @@ any clip the user manually deletes from the folder is NEVER resurrected on futur
 from __future__ import annotations
 
 import json
+import logging
 import re
 import subprocess
 import tempfile
@@ -17,6 +18,8 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
+
+logger = logging.getLogger(__name__)
 
 import cv2
 import numpy as np
@@ -322,8 +325,9 @@ def analyze_short_raw_clip_multimodal(
         height=h,
         file_size_bytes=fsize,
     )
-    models_to_try = [settings.gemini_model_clip_intel, "gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash"]
-    ordered_models = list(dict.fromkeys(m for m in models_to_try if m and "lite" not in m.lower()))
+    # Keep model list tight (primary + at most 1 fallback) so a busy Flex queue never triggers 24x retry loops
+    models_to_try = [settings.gemini_model_clip_intel, "gemini-3.8-flash"]
+    ordered_models = list(dict.fromkeys(m for m in models_to_try if m and "lite" not in m.lower()))[:2]
 
     sys_prompt = (
         "You are an expert Documentary, Lifestyle Vlog, Event & Commercial Assistant Editor watching a raw camera clip "
@@ -389,8 +393,11 @@ def analyze_short_raw_clip_multimodal(
                 "`emotions`, `objects_and_decor`, `audio_events`, `action_energy`, `story_beats`, `tags`, "
                 "`safe_for_story_pause`, and best `best_start_sec`..`best_end_sec` (within 0..duration)."
             )
+            from app.core.queue import JobCancelledError, check_not_cancelled
+
             with api_cost_context(project_id, "broll_segregator"):
                 for mdl in ordered_models:
+                    check_not_cancelled()
                     try:
                         resp = ai.generate_structured(
                             system_prompt=sys_prompt,
@@ -398,11 +405,19 @@ def analyze_short_raw_clip_multimodal(
                             response_model=ShortClipMultimodalAnalysis,
                             model=mdl,
                             media=[handle],
-                            max_retries=2,
+                            max_retries=1,
                         )
                         if resp is not None:
                             return resp
-                    except Exception:  # noqa: BLE001
+                    except JobCancelledError:
+                        raise
+                    except Exception as exc:  # noqa: BLE001
+                        logger.warning(
+                            "Short-clip multimodal Flex analysis failed for %s (model=%s), will fall back to Flex contact-sheet batch: %s",
+                            filename or video_path.name,
+                            mdl,
+                            exc,
+                        )
                         continue
         finally:
             if handle is not None:
@@ -520,8 +535,9 @@ def segregate_video_brolls_with_ai(
     if not chunks:
         return [], ""
 
-    models_to_try = [settings.gemini_model_clip_intel, "gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash"]
-    ordered_models = list(dict.fromkeys(m for m in models_to_try if m and "lite" not in m.lower()))
+    # Keep model list tight (primary + at most 1 fallback) so a busy Flex queue never triggers 24x retry loops
+    models_to_try = [settings.gemini_model_clip_intel, "gemini-3.8-flash"]
+    ordered_models = list(dict.fromkeys(m for m in models_to_try if m and "lite" not in m.lower()))[:2]
 
     sys_prompt = (
         "You are an expert Documentary, Lifestyle Vlog, Event & Commercial B-Roll Editor watching a raw camera video "

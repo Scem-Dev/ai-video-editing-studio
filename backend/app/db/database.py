@@ -71,6 +71,10 @@ def init_db(target_engine=None) -> None:
             conn.execute(text("ALTER TABLE projects ADD COLUMN color_palette_id VARCHAR(48) NOT NULL DEFAULT 'auto'"))
         if "workspace_dir" not in cols:
             conn.execute(text("ALTER TABLE projects ADD COLUMN workspace_dir TEXT"))
+        if "workspace_volume_serial" not in cols:
+            conn.execute(text("ALTER TABLE projects ADD COLUMN workspace_volume_serial VARCHAR(64)"))
+        if "workspace_volume_label" not in cols:
+            conn.execute(text("ALTER TABLE projects ADD COLUMN workspace_volume_label VARCHAR(160)"))
         if "broll_folder_path" not in cols:
             conn.execute(text("ALTER TABLE projects ADD COLUMN broll_folder_path TEXT"))
         if "comedy_memes_folder_path" not in cols:

@@ -46,6 +46,7 @@ class StudioOptions(BaseModel):
     export_davinci_package: bool = False
     subtitle_style_override: SubtitleStyleOverride = "auto"
     single_stitched_aroll: bool = False
+    transcribe_mode: Literal["auto", "gemini", "whisper"] = "auto"
 
 
 def parse_studio_options(project: Any) -> StudioOptions:
@@ -158,17 +159,29 @@ class ArtifactVersionOut(BaseModel):
     created_at: datetime
 
 
+class JobEtaOut(BaseModel):
+    estimated_remaining_sec: float | None = None
+    estimated_total_sec: float | None = None
+    elapsed_sec: float = 0.0
+    confidence: Literal["learning", "medium", "high"] = "learning"
+    source: Literal["history", "blended", "hardware_prior", "live"] = "hardware_prior"
+    sample_count: int = 0
+    current_stage_key: str | None = None
+    hardware_tier: str = "medium"
+
+
 class JobOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: str
     project_id: str
     job_type: str
-    status: Literal["queued", "running", "completed", "failed"]
+    status: Literal["queued", "running", "completed", "failed", "cancelled", "interrupted"]
     progress: float = Field(ge=0.0, le=1.0)
     message: str
     result: dict[str, Any] | None = None
     error: str | None = None
+    eta: JobEtaOut | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -186,6 +199,9 @@ class ProjectOut(BaseModel):
     visual_style_mode: VisualStyleMode = "ai_all_combined"
     color_palette_id: str = Field(default="auto", max_length=48)
     workspace_dir: str | None = None
+    workspace_volume_serial: str | None = None
+    workspace_volume_label: str | None = None
+    storage_available: bool = True
     original_footage_folder: str | None = None
     broll_folder_path: str | None = None
     comedy_memes_folder_path: str | None = None

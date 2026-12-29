@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   ARollResponseSchema,
+  AutoForgeTrendResponseSchema,
   BrandProfileSchema,
   ClipIntelligenceSummarySchema,
   ColorPalettesResponseSchema,
@@ -8,13 +9,16 @@ import {
   EffectGalleryResponseSchema,
   EffectsCatalogResponseSchema,
   FoldersCatalogResponseSchema,
+  HardwareAutoSetupResponseSchema,
   HealthSchema,
   JobSchema,
   LearnedSkillsResponseSchema,
+  LocalLlmInstallStatusSchema,
   MediaAssetSchema,
   ProjectFacesResponseSchema,
   ProjectSchema,
   QAReportsResponseSchema,
+  ReconnectDrivesResponseSchema,
   ReferenceUploadResponseSchema,
   ScriptProposalResponseSchema,
   SelectedStoryboardsResponseSchema,
@@ -23,11 +27,13 @@ import {
   StoryboardResponseSchema,
   StudioBillingSettingsSchema,
   TranscriptResponseSchema,
+  TrendForgeOverviewSchema,
   UsageSummarySchema,
   VisionResponseSchema,
   type ApprovedScript,
   type ARollResponse,
   type AudioEnhancePreset,
+  type AutoForgeTrendResponse,
   type BrandProfile,
   type ClipIntelligenceSummary,
   type ColorPalettesResponse,
@@ -36,20 +42,24 @@ import {
   type EditingIntensity,
   type EffectGalleryResponse,
   type FoldersCatalogResponse,
+  type HardwareAutoSetupResponse,
   type HealthStatus,
   type Job,
   type LearnedSkillsResponse,
+  type LocalLlmInstallStatus,
   type MediaAsset,
   type PlannedShort,
   type Project,
   type ProjectFacesResponse,
   type QAReportsResponse,
+  type ReconnectDrivesResponse,
   type ReferenceUploadResponse,
   type ShortsPlanResponse,
   type StageCostEstimate,
   type StoryboardDocument,
   type StudioBillingSettings,
   type SubtitleMode,
+  type TrendForgeOverview,
   type UsageSummary,
   type VisualStyleMode,
 } from "./schemas";
@@ -88,12 +98,40 @@ export function mediaUrl(relUrl?: string | null): string | null {
 export const api = {
   getHealth: (): Promise<HealthStatus> => requestJson("/api/health", undefined, HealthSchema),
 
+  runHardwareAutoSetup: (startOllama = true, autoInstallLocalLlm = true): Promise<HardwareAutoSetupResponse> =>
+    requestJson(
+      "/api/health/auto-setup",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ start_ollama: startOllama, auto_install_local_llm: autoInstallLocalLlm }),
+      },
+      HardwareAutoSetupResponseSchema
+    ),
+
+  getLocalLlmInstallStatus: (): Promise<LocalLlmInstallStatus> =>
+    requestJson("/api/health/local-llm/status", undefined, LocalLlmInstallStatusSchema),
+
+  installLocalLlm: (allowBinaryInstall = true): Promise<LocalLlmInstallStatus> =>
+    requestJson(
+      "/api/health/local-llm/install",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ allow_binary_install: allowBinaryInstall }),
+      },
+      LocalLlmInstallStatusSchema
+    ),
+
   getUsage: (projectId?: string): Promise<UsageSummary> =>
     requestJson(
       `/api/usage${projectId ? `?project_id=${encodeURIComponent(projectId)}` : ""}`,
       undefined,
       UsageSummarySchema
     ),
+
+  usageEventsUrl: (projectId?: string): string =>
+    `${API_BASE}/api/usage/stream${projectId ? `?project_id=${encodeURIComponent(projectId)}` : ""}`,
 
   listProjects: (): Promise<Project[]> => requestJson("/api/projects", undefined, z.array(ProjectSchema)),
 
@@ -159,7 +197,7 @@ export const api = {
     removed_project_dirs: string[];
     freed_mb: number;
     freed_gb: number;
-    c_drive_free_gb: number;
+    c_drive_free_gb: number | null;
   }> =>
     requestJson(
       "/api/projects/cleanup-orphans",
@@ -168,8 +206,19 @@ export const api = {
         removed_project_dirs: z.array(z.string()),
         freed_mb: z.number(),
         freed_gb: z.number(),
-        c_drive_free_gb: z.number(),
+        c_drive_free_gb: z.number().nullable(),
       })
+    ),
+
+  reconnectExternalDrives: (scanDrives = true): Promise<ReconnectDrivesResponse> =>
+    requestJson(
+      "/api/projects/reconnect-drives",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scan_drives: scanDrives }),
+      },
+      ReconnectDrivesResponseSchema
     ),
 
   relocateProjectStorage: (projectId: string, targetOriginalFolder: string): Promise<Job> =>
@@ -873,6 +922,25 @@ export const api = {
 
   getLearnedSkills: (): Promise<LearnedSkillsResponse> =>
     requestJson("/api/skills/learned", undefined, LearnedSkillsResponseSchema),
+
+  getTrendSkillsCatalog: (): Promise<TrendForgeOverview> =>
+    requestJson("/api/skills/trends/catalog", undefined, TrendForgeOverviewSchema),
+
+  autoForgeTrendSkills: (payload: {
+    niche?: string;
+    count?: number;
+    custom_trend_prompt?: string;
+    use_local_llm?: boolean;
+  }): Promise<AutoForgeTrendResponse> =>
+    requestJson(
+      "/api/skills/trends/auto-generate",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      },
+      AutoForgeTrendResponseSchema
+    ),
 
   deleteLearnedSkill: async (effectId: string): Promise<void> => {
     const res = await fetch(`${API_BASE}/api/skills/learned/${encodeURIComponent(effectId)}`, {

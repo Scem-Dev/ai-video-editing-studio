@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import contextvars
 import json
 import shutil
 import threading
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -22,6 +23,8 @@ DEFAULT_GST_PCT = 18.0
 CURRENT_PRICING_VERSION = 3
 
 _LEDGER_LOCK = threading.Lock()
+_USAGE_SUB_LOCK = threading.Lock()
+_USAGE_SUBSCRIBERS: set[tuple[asyncio.AbstractEventLoop, asyncio.Queue[dict[str, Any]]]] = set()
 _COST_CTX: contextvars.ContextVar[tuple[str | None, str]] = contextvars.ContextVar(
     "studio_api_cost_ctx",
     default=(None, "general"),
@@ -500,6 +503,108 @@ def _reconcile_legacy_entries_locked(ledger: Path, raw_lines: list[str]) -> list
     return entries
 
 
+def _notify_usage_subscribers(entry: APIUsageEntry) -> None:
+    """Broadcast a newly recorded AI cost entry immediately to all live SSE UI subscribers (thread-safe)."""
+    with _USAGE_SUB_LOCK:
+        subs = list(_USAGE_SUBSCRIBERS)
+    if not subs:
+        return
+    payload = entry.model_dump(mode="json")
+
+    def _enqueue(q: asyncio.Queue[dict[str, Any]], item: dict[str, Any]) -> None:
+        try:
+            if q.full():
+                try:
+                    q.get_nowait()
+                except asyncio.QueueEmpty:
+                    pass
+            q.put_nowait(item)
+        except Exception:  # noqa: BLE001
+            pass
+
+    for loop, q in subs:
+        if loop.is_closed():
+            continue
+        try:
+            loop.call_soon_threadsafe(_enqueue, q, payload)
+        except RuntimeError:
+            continue
+
+
+async def subscribe_usage_events(
+    project_id: str | None = None,
+    *,
+    storage_root: Path | None = None,
+    heartbeat_sec: float = 15.0,
+) -> AsyncIterator[dict[str, Any]]:
+    """Yield an initial usage snapshot, then push an updated summary the instant ANY AI reply is logged."""
+    loop = asyncio.get_running_loop()
+    queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=64)
+    sub = (loop, queue)
+    with _USAGE_SUB_LOCK:
+        _USAGE_SUBSCRIBERS.add(sub)
+    try:
+        initial = get_usage_summary(project_id=project_id, storage_root=storage_root)
+        yield {"type": "snapshot", "summary": initial.model_dump(mode="json")}
+
+        while True:
+            try:
+                latest = await asyncio.wait_for(queue.get(), timeout=heartbeat_sec)
+                # Coalesce rapid back-to-back AI calls that arrived in the same tick while keeping the newest entry
+                while not queue.empty():
+                    try:
+                        latest = queue.get_nowait()
+                    except asyncio.QueueEmpty:
+                        break
+                summary = get_usage_summary(project_id=project_id, storage_root=storage_root)
+                yield {
+                    "type": "update",
+                    "latest_entry": latest,
+                    "summary": summary.model_dump(mode="json"),
+                }
+            except TimeoutError:
+                yield {"type": "heartbeat"}
+    finally:
+        with _USAGE_SUB_LOCK:
+            _USAGE_SUBSCRIBERS.discard(sub)
+
+
+def record_generate_content_usage(
+    response: Any,
+    *,
+    model: str,
+    stage: str,
+    prompt_chars: int = 0,
+    output_chars: int = 0,
+    image_count: int = 0,
+    service_tier: str = "standard",
+    project_id: str | None = None,
+    note: str = "",
+) -> APIUsageEntry:
+    """Extract token usage from a direct `client.models.generate_content(...)` response and log immediately."""
+    det = extract_sdk_usage_detailed(
+        response,
+        model=model,
+        prompt_chars=prompt_chars,
+        output_chars=output_chars,
+        image_count=image_count,
+    )
+    return record_api_usage(
+        model=model,
+        input_tokens=det.input_tokens,
+        cached_input_tokens=det.cached_input_tokens,
+        audio_input_tokens=det.audio_input_tokens,
+        output_tokens=det.output_tokens,
+        thought_tokens=det.thought_tokens,
+        image_output_tokens=det.image_output_tokens,
+        service_tier=service_tier,
+        project_id=project_id,
+        stage=stage,
+        estimated=det.estimated,
+        note=note,
+    )
+
+
 def _append_entry(entry: APIUsageEntry, storage_root: Path | None = None) -> None:
     ledger = _ledger_file(storage_root)
     with _LEDGER_LOCK:
@@ -507,6 +612,7 @@ def _append_entry(entry: APIUsageEntry, storage_root: Path | None = None) -> Non
             _bootstrap_historical_locked(ledger.parent, ledger)
         with ledger.open("a", encoding="utf-8") as fh:
             fh.write(entry.model_dump_json() + "\n")
+    _notify_usage_subscribers(entry)
 
 
 def record_api_usage(

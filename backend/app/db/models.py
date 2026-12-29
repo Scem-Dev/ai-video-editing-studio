@@ -32,6 +32,8 @@ class Project(Base):
     visual_style_mode: Mapped[str] = mapped_column(String(32), nullable=False, default="ai_all_combined")
     color_palette_id: Mapped[str] = mapped_column(String(48), nullable=False, default="auto")
     workspace_dir: Mapped[str | None] = mapped_column(Text, nullable=True)
+    workspace_volume_serial: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    workspace_volume_label: Mapped[str | None] = mapped_column(String(160), nullable=True)
     broll_folder_path: Mapped[str | None] = mapped_column(Text, nullable=True)
     comedy_memes_folder_path: Mapped[str | None] = mapped_column(Text, nullable=True)
     faces_folder_path: Mapped[str | None] = mapped_column(Text, nullable=True)

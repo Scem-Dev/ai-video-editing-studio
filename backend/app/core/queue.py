@@ -174,6 +174,14 @@ class LocalAsyncTaskQueue(TaskQueue):
         return val.isoformat()
 
     def _serialize_job(self, job: Job) -> dict[str, Any]:
+        from app.core.eta_estimator import eta_registry
+
+        eta_obj = eta_registry.get_live_eta(
+            job.id,
+            status=job.status,
+            progress=job.progress,
+            message=job.message,
+        )
         return {
             "id": job.id,
             "project_id": job.project_id,
@@ -183,6 +191,7 @@ class LocalAsyncTaskQueue(TaskQueue):
             "message": job.message,
             "result": json.loads(job.result_json) if job.result_json else None,
             "error": job.error,
+            "eta": eta_obj.model_dump(mode="json") if eta_obj is not None else None,
             "created_at": self._iso_utc(job.created_at),
             "updated_at": self._iso_utc(job.updated_at),
         }
@@ -238,6 +247,9 @@ class LocalAsyncTaskQueue(TaskQueue):
             db.commit()
             db.refresh(job)
             job_id = job.id
+            from app.core.eta_estimator import eta_registry
+
+            eta_registry.start_job(job_id=job_id, project_id=project_id, job_type=job_type, db=db)
 
         loop = asyncio.get_running_loop()
         with self._lock:
@@ -251,9 +263,12 @@ class LocalAsyncTaskQueue(TaskQueue):
             )
 
         def _run_in_worker() -> Any:
+            from app.core.cost_tracker import api_cost_context
+
             tok = _ACTIVE_JOB_ID.set(job_id)
             try:
-                return runner(on_progress)
+                with api_cost_context(project_id, job_type):
+                    return runner(on_progress)
             finally:
                 _ACTIVE_JOB_ID.reset(tok)
 
@@ -300,6 +315,12 @@ class LocalAsyncTaskQueue(TaskQueue):
                         error=str(exc),
                     )
             finally:
+                from app.core.eta_estimator import eta_registry
+
+                with self._session_factory() as db_fin:
+                    j_fin = db_fin.get(Job, job_id)
+                    fin_status = j_fin.status if j_fin else "failed"
+                eta_registry.finish_job(job_id, status=fin_status)
                 with self._lock:
                     self._cancel_events.pop(job_id, None)
                     self._active_procs.pop(job_id, None)

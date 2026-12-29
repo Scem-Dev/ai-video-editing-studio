@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, AlertCircle, Loader2, Clock, Timer, Layers, ShieldCheck } from "lucide-react";
+import { CheckCircle2, AlertCircle, Loader2, Clock, Timer, Layers, ShieldCheck, Coins } from "lucide-react";
 import { api } from "@/lib/api";
 import type { Job } from "@/lib/schemas";
+import { useLiveApiUsage } from "@/lib/useLiveApiUsage";
 
 interface JobProgressBarProps {
   jobId: string | null;
+  projectId?: string;
   isStarting?: boolean;
   startingTitle?: string;
   startingMessage?: string;
@@ -96,6 +98,7 @@ function detectVideoCounter(message: string): string | null {
 
 export function JobProgressBar({
   jobId,
+  projectId,
   isStarting = false,
   startingTitle,
   startingMessage,
@@ -111,6 +114,30 @@ export function JobProgressBar({
   const onTerminalRef = useRef(onTerminal);
   onCompleteRef.current = onComplete;
   onTerminalRef.current = onTerminal;
+
+  // Live API cost telemetry (reuses the single shared SSE EventSource for this project)
+  const effectiveProjectId = projectId || job?.project_id;
+  const { usage: liveUsage, latestEntry: liveLatestEntry } = useLiveApiUsage(effectiveProjectId);
+  const baselineCostRef = useRef<{ key: string; inr: number } | null>(null);
+
+  useEffect(() => {
+    const runKey = jobId || (isStarting ? "starting" : "");
+    if (!runKey) {
+      baselineCostRef.current = null;
+      return;
+    }
+    if (liveUsage && (!baselineCostRef.current || baselineCostRef.current.key !== runKey)) {
+      const hasGst = (liveUsage.gst_rate_pct ?? 0) > 0;
+      const curInr = effectiveProjectId
+        ? hasGst
+          ? liveUsage.project_total_inr_with_gst || liveUsage.project_total_inr
+          : liveUsage.project_total_inr
+        : hasGst
+          ? liveUsage.total_inr_with_gst || liveUsage.total_inr
+          : liveUsage.total_inr;
+      baselineCostRef.current = { key: runKey, inr: curInr };
+    }
+  }, [jobId, isStarting, liveUsage, effectiveProjectId]);
 
   // Smoothed ETA anchor updated whenever real progress advances
   const etaAnchorRef = useRef<{
@@ -236,14 +263,27 @@ export function JobProgressBar({
     if (!job || !jobId || isTerminal) return;
     const p = Math.max(0, Math.min(1, Number(job.progress || 0)));
     const now = Date.now();
+
+    // Primary: use backend's persistent, hardware-aware, stage-calibrated ETA whenever available
+    const serverRem = job.eta?.estimated_remaining_sec;
+    if (typeof serverRem === "number" && Number.isFinite(serverRem) && serverRem > 0) {
+      etaAnchorRef.current = {
+        jobId,
+        progress: p,
+        atMs: now,
+        estRemainingSec: Math.max(1, serverRem),
+      };
+      return;
+    }
+
+    // Fallback when running against an older payload without `job.eta`
     const start = parseUtcMs(job.created_at) ?? localStartMs;
     const elapsed = Math.max(0, (now - start) / 1000);
-
     if (p < 0.03 || elapsed < 3) return;
 
     const prev = etaAnchorRef.current && etaAnchorRef.current.jobId === jobId ? etaAnchorRef.current : null;
     if (prev && Math.abs(p - prev.progress) < 0.002) {
-      return; // wait for meaningful progress tick before re-anchoring
+      return;
     }
 
     const cumulativeRemaining = Math.max(1, (elapsed / p) * (1 - p));
@@ -253,9 +293,7 @@ export function JobProgressBar({
       const dt = Math.max(1, (now - prev.atMs) / 1000);
       const dp = p - prev.progress;
       const segmentRemaining = (dt / dp) * (1 - p);
-      // Clamp segment velocity so one cached step never swings ETA wildly
       const clampedSeg = Math.min(cumulativeRemaining * 2.2, Math.max(cumulativeRemaining * 0.4, segmentRemaining));
-      // Blend cumulative & recent velocity (more weight to cumulative early on)
       const segWeight = Math.min(0.45, p * 0.6);
       const blended = cumulativeRemaining * (1 - segWeight) + clampedSeg * segWeight;
       const prevProjected = Math.max(1, prev.estRemainingSec - dt);
@@ -275,6 +313,14 @@ export function JobProgressBar({
   // Compute live ticking ETA text
   let etaLabel = "Calculating...";
   let finishClock = "";
+  const etaSampleCount = job?.eta?.sample_count ?? 0;
+  const etaHint =
+    etaSampleCount > 0
+      ? `Calibrated from ${etaSampleCount} past run${etaSampleCount === 1 ? "" : "s"} on this PC + live speed`
+      : job?.eta
+        ? `Adapted to this PC's hardware (${job.eta.hardware_tier}) + live speed`
+        : undefined;
+
   if (isDone) {
     etaLabel = "Complete";
   } else if (isFailed) {
@@ -292,11 +338,11 @@ export function JobProgressBar({
         etaLabel = `~${formatDuration(liveRem)}`;
         finishClock = formatClockTime(nowMs + liveRem * 1000);
       } else {
-        // Current step took slightly longer than expected — recalculate cleanly instead of showing 0s
-        const fallbackRem = rawProgress >= 0.05 ? Math.max(10, (elapsedSec / rawProgress) * (1 - rawProgress)) : 0;
-        if (fallbackRem >= 10 && rawProgress < 0.96) {
-          etaLabel = `~${formatDuration(fallbackRem)}`;
-          finishClock = formatClockTime(nowMs + fallbackRem * 1000);
+        // Current step took slightly longer than expected — keep showing a clean live status
+        const serverRem = job?.eta?.estimated_remaining_sec;
+        if (typeof serverRem === "number" && serverRem >= 5 && sinceAnchorSec < 12) {
+          etaLabel = `~${formatDuration(Math.max(5, serverRem - sinceAnchorSec))}`;
+          finishClock = formatClockTime(nowMs + Math.max(5, serverRem - sinceAnchorSec) * 1000);
         } else {
           etaLabel = "Finishing step...";
         }
@@ -411,8 +457,8 @@ export function JobProgressBar({
           />
         </div>
 
-        {/* Live Telemetry Grid: Elapsed | Est. Time Remaining | Active Stage */}
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        {/* Live Telemetry Grid: Elapsed | Est. Time Remaining | Active Stage | Live API Cost */}
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <div className="flex items-center gap-2.5 rounded-xl border border-slate-800/90 bg-slate-900/75 px-3 py-2">
             <Clock className="h-4 w-4 shrink-0 text-slate-400" />
             <div className="min-w-0">
@@ -423,7 +469,10 @@ export function JobProgressBar({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 rounded-xl border border-emerald-500/25 bg-slate-900/75 px-3 py-2">
+          <div
+            className="flex items-center gap-2.5 rounded-xl border border-emerald-500/25 bg-slate-900/75 px-3 py-2"
+            title={etaHint}
+          >
             <Timer className={`h-4 w-4 shrink-0 ${isActive ? "text-emerald-400" : "text-slate-400"}`} />
             <div className="min-w-0">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
@@ -447,6 +496,43 @@ export function JobProgressBar({
                   ? "All Stages Complete"
                   : `Step ${activeStageNum}/${stages.length} · ${activeStageObj.full}`}
               </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 rounded-xl border border-emerald-500/25 bg-slate-900/75 px-3 py-2">
+            <Coins className="h-4 w-4 shrink-0 text-emerald-400" />
+            <div className="min-w-0">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                Live API Cost
+              </div>
+              {(() => {
+                if (!liveUsage) {
+                  return <div className="font-mono text-xs font-bold text-slate-400">₹0.00</div>;
+                }
+                const hasGst = (liveUsage.gst_rate_pct ?? 0) > 0;
+                const projInr = effectiveProjectId
+                  ? hasGst
+                    ? liveUsage.project_total_inr_with_gst || liveUsage.project_total_inr
+                    : liveUsage.project_total_inr
+                  : hasGst
+                    ? liveUsage.total_inr_with_gst || liveUsage.total_inr
+                    : liveUsage.total_inr;
+                const runDelta = Math.max(0, projInr - (baselineCostRef.current?.inr ?? projInr));
+                return (
+                  <div className="flex flex-wrap items-baseline gap-1.5">
+                    <span className="font-mono text-xs font-bold tabular-nums text-white">
+                      ₹{projInr.toFixed(2)}
+                    </span>
+                    {runDelta > 0.005 ? (
+                      <span className="font-mono text-[10px] font-semibold text-emerald-300">
+                        (+₹{runDelta.toFixed(2)} run)
+                      </span>
+                    ) : liveLatestEntry?.cached ? (
+                      <span className="text-[10px] text-indigo-300">⚡ cached</span>
+                    ) : null}
+                  </div>
+                );
+              })()}
             </div>
           </div>
         </div>
@@ -526,8 +612,29 @@ export function JobProgressBar({
           </div>
         </div>
         <div className="flex items-center gap-2.5 shrink-0 font-mono text-xs tabular-nums">
+          {liveUsage &&
+            (() => {
+              const hasGst = (liveUsage.gst_rate_pct ?? 0) > 0;
+              const projInr = effectiveProjectId
+                ? hasGst
+                  ? liveUsage.project_total_inr_with_gst || liveUsage.project_total_inr
+                  : liveUsage.project_total_inr
+                : hasGst
+                  ? liveUsage.total_inr_with_gst || liveUsage.total_inr
+                  : liveUsage.total_inr;
+              const runDelta = Math.max(0, projInr - (baselineCostRef.current?.inr ?? projInr));
+              if (runDelta <= 0.005) return null;
+              return (
+                <span className="rounded-md border border-emerald-500/40 bg-emerald-950/60 px-2 py-0.5 text-[11px] text-emerald-200">
+                  +₹{runDelta.toFixed(2)}
+                </span>
+              );
+            })()}
           {isActive && (
-            <span className="rounded-md border border-slate-700/80 bg-slate-950/80 px-2 py-0.5 text-[11px] text-emerald-300">
+            <span
+              title={etaHint}
+              className="rounded-md border border-slate-700/80 bg-slate-950/80 px-2 py-0.5 text-[11px] text-emerald-300"
+            >
               ETA: {etaLabel}
             </span>
           )}

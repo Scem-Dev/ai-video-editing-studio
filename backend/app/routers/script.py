@@ -392,7 +392,8 @@ async def start_transcription(
                 context_hint=f"Project: {project.name} | Clip: {a.filename}",
             )
         )
-    mode = body.mode if body else "auto"
+    req_mode = body.mode if body else "auto"
+    mode = parse_studio_options(project).transcribe_mode if req_mode == "auto" else req_mode
 
     def _run_transcribe(on_progress: ProgressCallback) -> dict:
         from app.services.clip_intelligence import ensure_project_clip_intelligence

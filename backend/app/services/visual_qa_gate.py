@@ -1035,7 +1035,12 @@ def _extract_primary_and_sub_text(
             if words:
                 main_txt = " ".join(words).strip()
 
-    return main_txt or "KEY FEATURE", sub_txt or "HIGHLIGHT"
+    # Never inject generic "HIGHLIGHT" or "KEY FEATURE" fallbacks that leak as "Highlight LIKE This"
+    if sub_txt.upper() in _placeholders:
+        sub_txt = ""
+    if main_txt.upper() in _placeholders:
+        main_txt = ""
+    return main_txt, sub_txt
 
 
 _CONTENT_SAFE_REPLACEMENT_POOL: tuple[str, ...] = (
@@ -1107,33 +1112,45 @@ def _pick_non_duplicate_replacement_event(
     if chosen is None:
         return None
 
+    from app.core.render_primitives import clip_text_words
+
+    if not main_t:
+        return None
+
     short_words = [w for w in main_t.split() if w][:3]
-    short_phrase = " ".join(short_words).upper()[:24] or "KEY POINT"
-    hero_w = (short_words[0] if short_words else "SMART").upper()[:12]
-    sub_w = (short_words[1] if len(short_words) > 1 else sub_t.split()[0]).upper()[:12]
+    short_phrase = clip_text_words(" ".join(short_words).upper(), 24)
+    if not short_phrase:
+        return None
+    hero_w = clip_text_words(short_words[0].upper(), 14) if short_words else ""
+    sub_w = clip_text_words(short_words[1].upper(), 14) if len(short_words) > 1 else ""
+    clean_sub = sub_t if (sub_t and sub_t.lower() not in main_t.lower()) else ""
 
     if chosen == "ae_kinetic_title_slate":
         pos = ev.position.model_copy(update={"anchor": "full_frame", "x_norm": 0.5, "y_norm": 0.5})
-        params: dict[str, Any] = {"kicker": sub_t.upper()[:24], "headline": main_t.upper()[:46], "subtitle": ""}
+        params: dict[str, Any] = {
+            "kicker": clip_text_words(clean_sub.upper(), 24),
+            "headline": clip_text_words(main_t.upper(), 46),
+            "subtitle": "",
+        }
     elif chosen == "ae_editorial_quote_card":
         pos = ev.position.model_copy(update={"anchor": "full_frame", "x_norm": 0.5, "y_norm": 0.5})
-        params = {"kicker": sub_t.upper()[:24], "headline": main_t[:52]}
+        params = {"kicker": clip_text_words(clean_sub.upper(), 24), "headline": clip_text_words(main_t, 52)}
     elif chosen == "ae_split_stat_board":
         pos = ev.position.model_copy(update={"anchor": "full_frame", "x_norm": 0.5, "y_norm": 0.5})
         params = {
             "stat_value": m_num.group(0).strip() if m_num else "100%",
-            "headline": main_t.upper()[:42],
-            "subtitle": sub_t.upper()[:28],
+            "headline": clip_text_words(main_t.upper(), 42),
+            "subtitle": clip_text_words(clean_sub.upper(), 28),
             "percent": 88,
         }
     elif chosen == "ae_step_timeline_card":
         pos = ev.position.model_copy(update={"anchor": "full_frame", "x_norm": 0.5, "y_norm": 0.5})
-        items_clean = [str(x)[:28] for x in (raw_items or [main_t, sub_t])[:3]]
+        items_clean = [clip_text_words(str(x), 28) for x in (raw_items or [main_t, clean_sub])[:3] if str(x).strip()]
         params = {"headline": short_phrase, "items": items_clean}
     elif chosen == "ae_signal_flow_diagram":
         from app.services.creative_director import infer_contextual_flow_nodes
 
-        f_hl, f_nodes = infer_contextual_flow_nodes(f"{main_t} {sub_t}")
+        f_hl, f_nodes = infer_contextual_flow_nodes(f"{main_t} {clean_sub}")
         pos = ev.position.model_copy(update={"anchor": "top_band", "x_norm": 0.5, "y_norm": 0.16})
         params = {"headline": f_hl, "layout": "hud_overlay", "nodes": f_nodes}
     elif chosen in ("rough_circle_highlight", "rough_marker_underline", "check_badge_stamp"):
@@ -1141,13 +1158,21 @@ def _pick_non_duplicate_replacement_event(
         params = {"text": short_phrase, "headline": short_phrase}
     elif chosen == "arrow_change_badge":
         pos = ev.position.model_copy(update={"anchor": "top_band", "x_norm": 0.5, "y_norm": 0.15})
-        params = {"before": hero_w[:10], "after": sub_w[:10], "label": short_phrase}
+        params = {"before": clip_text_words(hero_w, 12), "after": clip_text_words(sub_w or "NEXT", 12), "label": short_phrase}
     elif chosen == "ag_hero_kinetic_text":
         pos = ev.position.model_copy(update={"anchor": "top_band", "x_norm": 0.5, "y_norm": 0.16})
-        params = {"top_line": sub_t.title()[:16], "hero_word": hero_w, "bottom_line": sub_w.title()[:14]}
+        params = {
+            "top_line": clip_text_words(clean_sub.title(), 18),
+            "hero_word": hero_w or short_phrase,
+            "bottom_line": clip_text_words(sub_w.title(), 16),
+        }
     elif chosen == "ge_result_card":
         pos = ev.position.model_copy(update={"anchor": "top_band", "x_norm": 0.5, "y_norm": 0.18})
-        params = {"headline": short_phrase, "subline": main_t[:42], "kicker": sub_t.upper()[:18]}
+        params = {
+            "headline": short_phrase,
+            "subline": clip_text_words(main_t, 44),
+            "kicker": clip_text_words(clean_sub.upper(), 20),
+        }
     else:
         pos = ev.position.model_copy(update={"anchor": "top_band", "x_norm": 0.5, "y_norm": 0.16})
         params = {"headline": short_phrase, "title": short_phrase, "text": short_phrase}
@@ -1323,31 +1348,50 @@ def _apply_patch_to_event(
                 main_t = pt.text_override.strip()
             if pt.subtext_override and pt.subtext_override.strip():
                 sub_t = pt.subtext_override.strip()
+            from app.core.render_primitives import clip_text_words
+
             new_effect_id = target_sid
             if target_sid == "ae_kinetic_title_slate":
                 new_track = "motion_graphics"
                 new_pos = ev.position.model_copy(update={"anchor": "full_frame", "x_norm": 0.5, "y_norm": 0.5})
-                new_params = {"kicker": sub_t.upper()[:24], "headline": main_t.upper()[:46], "subtitle": ""}
+                new_params = {
+                    "kicker": clip_text_words(sub_t.upper(), 24),
+                    "headline": clip_text_words(main_t.upper(), 46),
+                    "subtitle": "",
+                }
             elif target_sid == "ae_editorial_quote_card":
                 new_track = "motion_graphics"
                 new_pos = ev.position.model_copy(update={"anchor": "full_frame", "x_norm": 0.5, "y_norm": 0.5})
-                new_params = {"kicker": sub_t.upper()[:24], "headline": main_t[:52]}
+                new_params = {
+                    "kicker": clip_text_words(sub_t.upper(), 24),
+                    "headline": clip_text_words(main_t, 52),
+                }
             elif target_sid == "lb_behind_head_word_tiles":
                 new_track = "behind_subject"
                 new_pos = ev.position.model_copy(update={"anchor": "behind_subject", "x_norm": 0.5, "y_norm": 0.30})
-                new_params = {"word": main_t.upper()[:10], "mode": "word"}
+                new_params = {"word": clip_text_words(main_t.upper(), 12), "mode": "word"}
             elif target_sid == "ag_hero_kinetic_text":
                 new_track = "motion_graphics"
                 new_pos = ev.position.model_copy(update={"anchor": "top_band", "x_norm": 0.5, "y_norm": 0.18})
-                new_params = {"top_line": sub_t.title()[:16], "hero_word": main_t.upper()[:14], "bottom_line": ""}
+                new_params = {
+                    "top_line": clip_text_words(sub_t.title(), 18),
+                    "hero_word": clip_text_words(main_t.upper(), 16),
+                    "bottom_line": "",
+                }
             elif target_sid == "ag_behind_head_badges":
                 new_track = "behind_subject"
                 new_pos = ev.position.model_copy(update={"anchor": "behind_subject", "x_norm": 0.5, "y_norm": 0.34})
-                new_params = {"left_label": main_t.upper()[:14], "right_label": sub_t.upper()[:14]}
+                new_params = {
+                    "left_label": clip_text_words(main_t.upper(), 16),
+                    "right_label": clip_text_words(sub_t.upper(), 16),
+                }
             elif target_sid == "ag_curved_halo_text":
                 new_track = "behind_subject"
                 new_pos = ev.position.model_copy(update={"anchor": "behind_subject", "x_norm": 0.5, "y_norm": 0.30})
-                new_params = {"arc_text": main_t.upper()[:13], "chest_word": sub_t.upper()[:12]}
+                new_params = {
+                    "arc_text": clip_text_words(main_t.upper(), 16),
+                    "chest_word": clip_text_words(sub_t.upper(), 14),
+                }
             notes.append(f"AI swapped '{ev.effect_id}' -> '{target_sid}'")
 
     if not notes:

@@ -474,13 +474,13 @@ def _draw_am_display_word(
     if wp < 0.85:
         word_im = word_im.filter(ImageFilter.GaussianBlur(radius=max(0.0, (0.85 - wp) * 6.0)))
 
-    px = int(round(cx - sq_w * 0.5))
-    py = int(round(y_top))
+    px = max(6, min(canvas.width - sq_w - 6, int(round(cx - sq_w * 0.5))))
+    py = max(4, min(canvas.height - th - 4, int(round(y_top))))
     # Soft drop shadow
     sh = Image.new("RGBA", (sq_w, th), (*sh_col, 0))
     sh.putalpha(word_im.split()[3].point(lambda v: int(v * (sh_a / 255.0))))
     sh = sh.filter(ImageFilter.GaussianBlur(radius=5))
-    canvas.alpha_composite(sh, (px, py + 5))
+    canvas.alpha_composite(sh, (px, min(canvas.height - th, py + 5)))
     canvas.alpha_composite(word_im, (px, py))
     return th
 

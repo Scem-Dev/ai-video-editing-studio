@@ -116,6 +116,7 @@ export const StudioOptionsSchema = z.object({
     .enum(["auto", "cinematic_dual_font", "cinematic_two_line", "cinematic_word_highlight"])
     .default("auto"),
   single_stitched_aroll: z.boolean().default(false),
+  transcribe_mode: z.enum(["auto", "gemini", "whisper"]).default("auto"),
 });
 export type StudioOptions = z.infer<typeof StudioOptionsSchema>;
 
@@ -130,6 +131,9 @@ export const ProjectSchema = z.object({
   visual_style_mode: VisualStyleModeSchema.default("ai_all_combined"),
   color_palette_id: z.string().default("auto"),
   workspace_dir: z.string().nullable().optional(),
+  workspace_volume_serial: z.string().nullable().optional(),
+  workspace_volume_label: z.string().nullable().optional(),
+  storage_available: z.boolean().default(true),
   original_footage_folder: z.string().nullable().optional(),
   broll_folder_path: z.string().nullable().optional(),
   comedy_memes_folder_path: z.string().nullable().optional(),
@@ -157,6 +161,37 @@ export const ProjectSchema = z.object({
   artifacts: z.array(ArtifactVersionSchema).default([]),
 });
 
+export const ReconnectDrivesResponseSchema = z.object({
+  checked_projects: z.number(),
+  remapped_projects: z.array(z.record(z.unknown())).default([]),
+  reconnected_projects: z.array(z.record(z.unknown())).default([]),
+  discovered_projects: z.array(z.record(z.unknown())).default([]),
+  offline_projects: z.array(z.record(z.unknown())).default([]),
+  brands_remapped: z.number().default(0),
+  scanned_drives: z
+    .array(
+      z.object({
+        drive_letter: z.string(),
+        volume_label: z.string().nullable().optional(),
+        volume_serial: z.string().nullable().optional(),
+        drive_type: z.string().default("fixed"),
+      })
+    )
+    .default([]),
+});
+export type ReconnectDrivesResponse = z.infer<typeof ReconnectDrivesResponseSchema>;
+
+export const JobEtaSchema = z.object({
+  estimated_remaining_sec: z.number().nullable().optional(),
+  estimated_total_sec: z.number().nullable().optional(),
+  elapsed_sec: z.number().default(0),
+  confidence: z.enum(["learning", "medium", "high"]).default("learning"),
+  source: z.enum(["history", "blended", "hardware_prior", "live"]).default("hardware_prior"),
+  sample_count: z.number().default(0),
+  current_stage_key: z.string().nullable().optional(),
+  hardware_tier: z.string().default("medium"),
+});
+
 export const JobSchema = z.object({
   id: z.string(),
   project_id: z.string(),
@@ -166,9 +201,149 @@ export const JobSchema = z.object({
   message: z.string(),
   result: z.record(z.unknown()).nullable().optional(),
   error: z.string().nullable().optional(),
+  eta: JobEtaSchema.nullable().optional(),
   created_at: z.string().optional(),
   updated_at: z.string().optional(),
 });
+
+export const HardwareProfileSchema = z.object({
+  cpu_count: z.number(),
+  total_ram_gb: z.number(),
+  gpu_vendor: z.enum(["nvidia", "amd", "intel", "none"]).default("none"),
+  gpu_name: z.string().nullable().optional(),
+  gpu_vram_gb: z.number().nullable().optional(),
+  nvenc_available: z.boolean().default(false),
+  cuda_available: z.boolean().default(false),
+  video_encoder: z.enum(["h264_nvenc", "libx264"]).default("libx264"),
+  whisper_device: z.enum(["cuda", "cpu"]).default("cpu"),
+  whisper_compute_type: z.string().default("int8"),
+  whisper_cpu_threads: z.number().default(4),
+  remotion_concurrency: z.number().default(1),
+  remotion_gl: z.string().nullable().optional(),
+  clip_intel_workers: z.number().default(2),
+  performance_tier: z.enum(["compact", "medium", "high"]).default("medium"),
+  gpu_tier: z.enum(["cpu_only", "gpu_8gb", "gpu_16gb", "gpu_24gb_plus"]).default("cpu_only"),
+  vram_mode: z.enum(["cpu", "staged", "resident"]).default("cpu"),
+  ollama_installed: z.boolean().default(false),
+  ollama_running: z.boolean().default(false),
+  ollama_models: z.array(z.string()).default([]),
+  recommended_local_llm: z.string().nullable().optional(),
+  active_local_llm: z.string().nullable().optional(),
+  active_local_vision_llm: z.string().nullable().optional(),
+  local_llm_context_len: z.number().default(8192),
+  onnx_providers: z.array(z.string()).default([]),
+  onnx_gpu_available: z.boolean().default(false),
+  matting_backend: z.enum(["onnx_cuda", "onnx_dml", "onnx_cpu", "grabcut"]).default("grabcut"),
+  supports_3d_shaders: z.boolean().default(false),
+  supports_local_generative: z.boolean().default(false),
+  creative_engine_mode: z.enum(["cloud_only", "hybrid_local_gpu", "workstation_max"]).default("cloud_only"),
+  batch_render_workers: z.number().default(1),
+});
+
+export const VramSchedulerSnapshotSchema = z.object({
+  active_stage: z.string().default("idle"),
+  vram_mode: z.string().default("cpu"),
+  evictions_count: z.number().default(0),
+  last_evicted_stage: z.string().nullable().optional(),
+  active_ollama_model: z.string().nullable().optional(),
+});
+
+export const LocalLlmInstallPlanSchema = z.object({
+  eligible: z.boolean().default(false),
+  already_ready: z.boolean().default(false),
+  needs_ollama_install: z.boolean().default(false),
+  needs_daemon_start: z.boolean().default(false),
+  needs_model_pull: z.boolean().default(false),
+  target_model: z.string().nullable().optional(),
+  estimated_download_gb: z.number().default(0),
+  required_free_disk_gb: z.number().default(0),
+  available_free_disk_gb: z.number().default(0),
+  models_drive: z.string().default(""),
+  gpu_tier: z.string().default("cpu_only"),
+  reason: z.string().default(""),
+});
+
+export const LocalLlmInstallStatusSchema = z.object({
+  state: z.string().default("idle"),
+  progress_pct: z.number().default(0),
+  message: z.string().default("Idle"),
+  target_model: z.string().nullable().optional(),
+  downloaded_mb: z.number().default(0),
+  total_mb: z.number().default(0),
+  error: z.string().nullable().optional(),
+  updated_at: z.number().default(0),
+  plan: LocalLlmInstallPlanSchema.optional(),
+});
+export type LocalLlmInstallStatus = z.infer<typeof LocalLlmInstallStatusSchema>;
+
+export const HardwareAutoSetupResponseSchema = z.object({
+  updated_at: z.string(),
+  hardware: HardwareProfileSchema,
+  vram_scheduler: VramSchedulerSnapshotSchema.optional(),
+  local_llm_install: LocalLlmInstallStatusSchema.optional(),
+  actions_taken: z.array(z.string()).default([]),
+  recommendations: z.array(z.string()).default([]),
+});
+export type HardwareAutoSetupResponse = z.infer<typeof HardwareAutoSetupResponseSchema>;
+
+export const TrendSkillItemSchema = z.object({
+  effect_id: z.string(),
+  name: z.string(),
+  niche: z.string().default("auto"),
+  engine: z.string().default("remotion_2d"),
+  layout_archetype: z.string().default("liquid_glass_morph"),
+  accent_hex: z.string().default("#38bdf8"),
+  secondary_hex: z.string().default("#a855f7"),
+  trend_source_note: z.string().default(""),
+  ai_source: z.string().default("curated_ig_trends"),
+  verification_checks: z.array(z.string()).default([]),
+  created_at: z.string().optional(),
+  preview_gif_url: z.string().optional(),
+});
+export type TrendSkillItem = z.infer<typeof TrendSkillItemSchema>;
+
+export const TrendForgeOverviewSchema = z.object({
+  total_effects: z.number().default(0),
+  trend_skills: z.array(TrendSkillItemSchema).default([]),
+  curated_trend_seeds: z
+    .array(
+      z.object({
+        seed_id: z.string(),
+        trend_title: z.string(),
+        niche: z.string(),
+        layout_archetype: z.string(),
+        accent_hex: z.string(),
+        trend_source_note: z.string(),
+      })
+    )
+    .default([]),
+  aesthetic_dna_history: z
+    .array(
+      z.object({
+        timestamp: z.string().optional(),
+        project_id: z.string().optional(),
+        video_title: z.string().optional(),
+        dna_id: z.string(),
+        display_name: z.string(),
+        accent_hex: z.string().optional(),
+        motion_feel: z.string().optional(),
+      })
+    )
+    .default([]),
+  creative_engine_mode: z.string().default("cloud_only"),
+  active_local_llm: z.string().nullable().optional(),
+  gpu_tier: z.string().default("cpu_only"),
+});
+export type TrendForgeOverview = z.infer<typeof TrendForgeOverviewSchema>;
+
+export const AutoForgeTrendResponseSchema = z.object({
+  ai_source: z.string(),
+  forged: z.array(TrendSkillItemSchema).default([]),
+  rejected: z.array(z.record(z.unknown())).default([]),
+  remotion_registry_synced: z.boolean().default(false),
+  total_registered_effects: z.number().default(0),
+});
+export type AutoForgeTrendResponse = z.infer<typeof AutoForgeTrendResponseSchema>;
 
 export const HealthSchema = z.object({
   status: z.string(),
@@ -178,8 +353,15 @@ export const HealthSchema = z.object({
     ffmpeg_version: z.string().optional(),
     ffprobe_version: z.string().optional(),
   }),
+  hardware: HardwareProfileSchema.optional(),
+  vram_scheduler: VramSchedulerSnapshotSchema.optional(),
+  local_llm_install: LocalLlmInstallStatusSchema.optional(),
   ai_provider: z.string(),
+  hybrid_creative_mode: z.boolean().optional(),
+  local_llm_enabled: z.boolean().optional(),
   gemini_configured: z.boolean(),
+  gemini_key_mode: z.enum(["free_plus_paid", "single_key", "unconfigured"]).optional(),
+  free_tier_cooldowns: z.record(z.number()).optional(),
 });
 
 export const WordTimestampSchema = z.object({

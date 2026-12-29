@@ -39,6 +39,9 @@ from app.services.skill_evolution import prune_unused_skills_and_memories
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    import os
+    from app.core.drive_resolver import reconcile_all_projects_drives
+    from app.core.hardware_profile import run_hardware_auto_setup
     from app.core.queue import task_queue
     from app.db.database import SessionLocal
     from app.services.autopilot import mark_interrupted_autopilot_checkpoints
@@ -47,9 +50,21 @@ async def lifespan(_app: FastAPI):
     init_db()
     task_queue.recover_interrupted_jobs()
     storage = StorageManager()
-    # Recover any interrupted Autopilot checkpoints from power loss / Windows crash,
+    # Auto-detect & self-configure GPU tier, local Ollama LLM, and VRAM stage policy on every machine startup
+    if not os.getenv("PYTEST_CURRENT_TEST"):
+        try:
+            run_hardware_auto_setup(storage_root=storage.root, start_ollama=True)
+        except Exception:  # noqa: BLE001
+            pass
+    # Automatically detect & remap external hard drives whose Windows drive letter changed,
+    # recover any interrupted Autopilot checkpoints from power loss / Windows crash,
     # and automatically purge orphaned folders, stale caches, & unused >60-day learned skills!
     with SessionLocal() as db:
+        reconcile_res = reconcile_all_projects_drives(db)
+        if reconcile_res.get("offline_projects"):
+            from app.core.drive_resolver import discover_external_projects
+
+            discover_external_projects(db, auto_register=False)
         mark_interrupted_autopilot_checkpoints(db, storage=storage)
         cleanup_stale_app_caches(db, storage_root=storage.root, max_temp_age_hours=1.0, max_cache_age_days=3.0)
     prune_unused_skills_and_memories(max_idle_days=60.0)

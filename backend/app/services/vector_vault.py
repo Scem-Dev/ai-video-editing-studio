@@ -636,15 +636,32 @@ def generate_and_save_ai_vector(
         "}"
     )
 
+    from app.core.cost_tracker import get_billing_settings, record_generate_content_usage
+
+    billing_cfg = get_billing_settings()
+    cfg_kwargs: dict[str, Any] = {
+        "response_mime_type": "application/json",
+        "temperature": 0.4,
+    }
+    if billing_cfg.service_tier == "flex":
+        cfg_kwargs["service_tier"] = "flex"
+    fast_model = settings.gemini_model_fast or "gemini-3.8-flash"
     resp = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model=fast_model,
         contents=prompt,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            temperature=0.4,
-        ),
+        config=types.GenerateContentConfig(**cfg_kwargs),
     )
     raw_txt = (resp.text or "").strip()
+
+    record_generate_content_usage(
+        resp,
+        model=fast_model,
+        stage="vector_vault",
+        prompt_chars=len(prompt),
+        output_chars=len(raw_txt),
+        service_tier=billing_cfg.service_tier,
+        note=f"SVG generation ({concept_prompt[:40]})",
+    )
     data = json.loads(raw_txt)
     svg_str = str(data.get("svg") or "").strip()
     m_svg = re.search(r"<svg[\s\S]*?</svg>", svg_str, re.IGNORECASE)

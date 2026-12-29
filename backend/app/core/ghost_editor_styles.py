@@ -830,29 +830,31 @@ def _render_caption_news(
     draw.rectangle((margin_x, src_y, margin_x + sw, src_y + sh), fill=cn_dark)
     draw.text((margin_x + 9 - bb_s[0], src_y + 6 - bb_s[1]), source, font=f_src, fill=cn_light)
 
-    # Giant ink-slab caption + highlight keyword block wipe
-    max_w = int(w * 0.86)
+    # Giant ink-slab caption + highlight keyword block wipe (strictly clamped within frame width!)
+    max_w = max(120, w - margin_x * 2)
     if h > w:
         y_base = int(src_y + sh + 16 + (1.0 - slam) * 14)
     else:
         y_base = int(min(h - int(h * 0.24), max(face_bot + int(h * 0.05), h * 0.64)) + (1.0 - slam) * 18)
-    f_lead = fit_font(draw, lead, max_w - 24, max(16, int(min(w, h) * 0.068)), bold=True)
-    f_kw = fit_font(draw, keyword, max_w - 24, max(18, int(min(w, h) * 0.076)), bold=True)
+    f_lead = fit_font(draw, lead, max_w - 28, max(14, int(min(w, h) * 0.064)), bold=True)
+    f_kw = fit_font(draw, keyword, max_w - 30, max(16, int(min(w, h) * 0.072)), bold=True)
 
     bb_l = draw.textbbox((0, 0), lead, font=f_lead)
     lw, lh = bb_l[2] - bb_l[0], bb_l[3] - bb_l[1]
+    lead_box_w = min(max_w, lw + 24)
     lead_box_h = lh + 16
-    draw.rectangle((margin_x, y_base, margin_x + lw + 24, y_base + lead_box_h), fill=cn_dark)
+    draw.rectangle((margin_x, y_base, margin_x + lead_box_w, y_base + lead_box_h), fill=cn_dark)
     draw.text((margin_x + 12 - bb_l[0], y_base + 8 - bb_l[1]), lead, font=f_lead, fill=cn_light)
 
     ky = y_base + lead_box_h + 10
     bb_k = draw.textbbox((0, 0), keyword, font=f_kw)
     kw, kh = bb_k[2] - bb_k[0], bb_k[3] - bb_k[1]
+    kw_box_w = min(max_w, kw + 26)
     kw_box_h = kh + 18
-    draw.rectangle((margin_x, ky, margin_x + kw + 26, ky + kw_box_h), fill=cn_dark)
+    draw.rectangle((margin_x, ky, margin_x + kw_box_w, ky + kw_box_h), fill=cn_dark)
     # Highlight block wipes left -> right
     if wipe > 0.02:
-        draw.rectangle((margin_x, ky, margin_x + int((kw + 26) * wipe), ky + kw_box_h), fill=cn_hi)
+        draw.rectangle((margin_x, ky, margin_x + int(kw_box_w * wipe), ky + kw_box_h), fill=cn_hi)
     kw_col = _ge_ink_on(cn_hi) if wipe > 0.45 else cn_light
     draw.text((margin_x + 13 - bb_k[0], ky + 9 - bb_k[1]), keyword, font=f_kw, fill=kw_col)
 

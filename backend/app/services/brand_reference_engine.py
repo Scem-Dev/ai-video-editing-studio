@@ -582,13 +582,19 @@ def _search_gemini_grounded_image_urls(entity: BrandEntityQuery) -> list[tuple[s
             f"(with clear brand design/logo, no stock watermarks). Prefer upload.wikimedia.org or official "
             f"pressroom URLs. Return ONLY the raw URLs, one per line."
         )
+        from app.core.cost_tracker import get_billing_settings
+
+        billing_cfg = get_billing_settings()
+        cfg_kw: dict[str, Any] = {
+            "tools": [types.Tool(google_search=types.GoogleSearch())],
+            "temperature": 0.1,
+        }
+        if billing_cfg.service_tier == "flex":
+            cfg_kw["service_tier"] = "flex"
         resp = client.models.generate_content(
-            model=settings.gemini_model_fast or "gemini-2.5-flash",
+            model=settings.gemini_model_fast or "gemini-3.8-flash",
             contents=prompt,
-            config=types.GenerateContentConfig(
-                tools=[types.Tool(google_search=types.GoogleSearch())],
-                temperature=0.1,
-            ),
+            config=types.GenerateContentConfig(**cfg_kw),
         )
         text = getattr(resp, "text", "") or ""
         urls = re.findall(r"https?://[^\s<>\"'()]+?\.(?:jpg|jpeg|png|webp)(?:\?[^\s<>\"'()]*)?", text, re.IGNORECASE)
@@ -645,10 +651,16 @@ def _verify_reference_photo_with_vision(jpeg_bytes: bytes, entity: BrandEntityQu
             f"(matching brand '{entity.brand_name}', angle '{entity.angle}') "
             "with NO large diagonal stock watermarks? Reply strictly YES or NO."
         )
+        from app.core.cost_tracker import get_billing_settings
+
+        billing_cfg = get_billing_settings()
+        cfg_kw2: dict[str, Any] = {"temperature": 0.0, "max_output_tokens": 16}
+        if billing_cfg.service_tier == "flex":
+            cfg_kw2["service_tier"] = "flex"
         resp = client.models.generate_content(
-            model=settings.gemini_model_fast or "gemini-2.5-flash",
+            model=settings.gemini_model_fast or "gemini-3.8-flash",
             contents=[types.Part.from_bytes(data=jpeg_bytes, mime_type="image/jpeg"), check_prompt],
-            config=types.GenerateContentConfig(temperature=0.0, max_output_tokens=16),
+            config=types.GenerateContentConfig(**cfg_kw2),
         )
         ans = (getattr(resp, "text", "") or "").strip().upper()
         if "NO" in ans and "YES" not in ans:
@@ -806,16 +818,35 @@ def _analyze_local_reference_image_with_vision(
             '- "tags": list of 6-12 lowercase descriptive keywords\n'
             "Return ONLY valid JSON."
         )
+        from app.core.cost_tracker import get_billing_settings, record_generate_content_usage
+
+        billing_cfg = get_billing_settings()
+        cfg_kwargs: dict[str, Any] = {
+            "response_mime_type": "application/json",
+            "temperature": 0.1,
+            "max_output_tokens": 320,
+        }
+        if billing_cfg.service_tier == "flex":
+            cfg_kwargs["service_tier"] = "flex"
+        model_name = settings.gemini_model_fast or "gemini-3.8-flash"
         resp = client.models.generate_content(
-            model=settings.gemini_model_fast or "gemini-2.5-flash",
+            model=model_name,
             contents=[types.Part.from_bytes(data=img_bytes, mime_type="image/jpeg"), v_prompt],
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-                temperature=0.1,
-                max_output_tokens=320,
-            ),
+            config=types.GenerateContentConfig(**cfg_kwargs),
         )
-        parsed = json.loads((getattr(resp, "text", "") or "{}").strip())
+        raw_txt = (getattr(resp, "text", "") or "{}").strip()
+
+        record_generate_content_usage(
+            resp,
+            model=model_name,
+            stage="brand_references",
+            prompt_chars=len(v_prompt),
+            output_chars=len(raw_txt),
+            image_count=1,
+            service_tier=billing_cfg.service_tier,
+            note=f"Brand reference photo Vision ({image_path.name})",
+        )
+        parsed = json.loads(raw_txt)
         if isinstance(parsed, dict):
             role_v = str(parsed.get("asset_role") or heur_role).strip().lower()
             if role_v not in ("logo", "vehicle_exterior", "vehicle_interior", "showroom", "product", "other"):

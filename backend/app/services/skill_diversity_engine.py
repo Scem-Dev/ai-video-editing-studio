@@ -884,7 +884,7 @@ def has_fake_placeholder_contact(params: dict[str, Any]) -> bool:
 
 
 def is_coherent_graphic_phrase(text: str) -> bool:
-    """Reject broken-English fragments, dangling endings, and filler-only phrases from on-screen graphics."""
+    """Reject broken-English fragments, orphan generic words, dangling endings, and boilerplate from graphics."""
     raw = re.sub(r"\s+", " ", str(text or "")).strip(" :-–—|,.;")
     if len(raw) < 3:
         return False
@@ -902,15 +902,52 @@ def is_coherent_graphic_phrase(text: str) -> bool:
         "BRAND",
         "PREMIUM",
         "STUDIO",
+        "WERE SAME",
+        "ARE SAME",
+        "THIS IS",
+        "THAT IS",
+        "LIKE THIS",
+        "HIGHLIGHT LIKE THIS",
+        "HIGHLIGHT LIKE",
+        "MODEL",
+        "MODELS",
+        "VIEW",
+        "GOOD",
+        "SAME",
+        "SITTING",
+        "THING",
+        "THINGS",
+        "STUFF",
     ):
         return False
     words = [re.sub(r"[^a-zA-Z0-9₹$%+'-]", "", w) for w in raw.split()]
     words = [w for w in words if w]
     if not words:
         return False
-    # Reject single weak/filler words or contractions like "DIDNT", "HAVING", "EVEN", "OKAY"
+    # Reject single weak/filler/orphan generic words ("DIDNT", "MODEL", "GOOD", "VIEW", "SITTING")
     if len(words) == 1 and words[0].lower() in (
-        _WEAK_CONNECTOR_WORDS | {"didnt", "didn't", "dont", "don't", "having", "even", "okay", "like", "that", "this"}
+        _WEAK_CONNECTOR_WORDS
+        | {
+            "didnt",
+            "didn't",
+            "dont",
+            "don't",
+            "having",
+            "even",
+            "okay",
+            "like",
+            "that",
+            "this",
+            "model",
+            "models",
+            "view",
+            "good",
+            "same",
+            "sitting",
+            "thing",
+            "stuff",
+            "highlight",
+        }
     ):
         return False
     # Reject trailing dangling prepositions/connectors ("Standing in the", "The situation of", "Wish him like")
@@ -919,9 +956,37 @@ def is_coherent_graphic_phrase(text: str) -> bool:
     # Must contain at least 1 meaningful content word (not 100% filler/connectors like "Too BUT Few" / "THIS WAY")
     if any(tok in up for tok in _BOILERPLATE_LEAK_SUBSTRINGS):
         return False
-    content_words = [w for w in words if w.lower() not in _WEAK_CONNECTOR_WORDS and (len(w) >= 3 or w.isdigit())]
+    content_words = [
+        w
+        for w in words
+        if w.lower()
+        not in (
+            _WEAK_CONNECTOR_WORDS
+            | {
+                "highlight",
+                "like",
+                "this",
+                "that",
+                "same",
+                "were",
+                "was",
+                "model",
+                "models",
+                "good",
+                "view",
+                "sitting",
+                "thing",
+                "stuff",
+            }
+        )
+        and (len(w) >= 3 or w.isdigit())
+    ]
     if not content_words:
         return False
+    # Reject broken 2-word verb/pronoun fragments where first word is a weak auxiliary ("WERE SAME", "BEING GOOD")
+    if len(words) == 2 and words[0].lower() in {"were", "was", "are", "is", "been", "being", "like", "highlight"}:
+        if words[1].lower() in {"same", "good", "this", "that", "here", "there", "model", "view"}:
+            return False
     return True
 
 
@@ -980,6 +1045,11 @@ _BOILERPLATE_LEAK_SUBSTRINGS = (
     "ECLIPSE · POSTER",
     "IDEA NO. 041",
     "FOCUS CREATES RESULTS",
+    "HIGHLIGHT LIKE THIS",
+    "PURCHASE COMPLETE",
+    "CLIENT ONBOARDED",
+    "DEAL CLOSED",
+    "INTELLIGENT RANGE OS",
 )
 
 
@@ -1085,11 +1155,13 @@ def enforce_readable_skill_durations(
 
 
 def _has_leaked_boilerplate(params: dict[str, Any]) -> bool:
-    """Detect manifest default boilerplate that slipped into an event untouched."""
-    blob = " | ".join(str(v).upper() for v in (params or {}).values() if isinstance(v, (str, list)))
-    if not blob:
+    """Detect manifest default boilerplate that slipped into an event untouched (single or multi-field)."""
+    vals = [str(v).strip().upper() for v in (params or {}).values() if isinstance(v, (str, list)) and str(v).strip()]
+    if not vals:
         return False
-    return any(tok in blob for tok in _BOILERPLATE_LEAK_SUBSTRINGS)
+    blob_pipe = " | ".join(vals)
+    blob_space = " ".join(vals)
+    return any((tok in blob_pipe) or (tok in blob_space) for tok in _BOILERPLATE_LEAK_SUBSTRINGS)
 
 
 def is_event_opaque_fullscreen(ev: CompositionEvent) -> bool:
@@ -1254,11 +1326,11 @@ def filter_and_upgrade_events_for_genre_and_coherence(
                     "headline",
                     "title",
                     "text",
+                    "top_line",
                     "hero_word",
+                    "bottom_line",
                     "display_word",
                     "stage_word",
-                    "top_line",
-                    "bottom_line",
                     "label",
                     "big_line",
                 )
@@ -1266,6 +1338,13 @@ def filter_and_upgrade_events_for_genre_and_coherence(
             ).strip()
             if primary_txt and not is_coherent_graphic_phrase(primary_txt):
                 continue
+            # Clean redundant subtitle/subline when it merely echoes a word already inside headline
+            hl_val = str(params.get("headline") or params.get("title") or "").strip()
+            if hl_val:
+                for sub_k in ("subtitle", "subline", "bottom_line"):
+                    sv = str(params.get(sub_k) or "").strip()
+                    if sv and (sv.lower() == hl_val.lower() or (len(sv.split()) == 1 and sv.lower() in hl_val.lower().split())):
+                        params[sub_k] = ""
             # Also drop opaque full-screen cards during frame-1 opening (0.0s - 1.4s) so speaker is NEVER hidden!
             if is_event_opaque_fullscreen(ev) and ev.start_sec < 1.3:
                 continue

@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Clapperboard, Plus, Trash2, Activity, ArrowRight, FolderOpen, Film, Laugh, Building2 } from "lucide-react";
+import { Clapperboard, Plus, Trash2, Activity, ArrowRight, FolderOpen, Film, Laugh, Building2, HardDrive } from "lucide-react";
 import { api } from "@/lib/api";
 import type { AudioEnhancePreset, BrandProfile, HealthStatus, Project } from "@/lib/schemas";
 import { ApiCostBadge } from "@/components/ApiCostBadge";
+import { HardwareCreativeEnginePanel } from "@/components/HardwareCreativeEnginePanel";
 
 export default function HomePage() {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -19,6 +20,7 @@ export default function HomePage() {
   const [brandId, setBrandId] = useState("");
   const [audioPreset, setAudioPreset] = useState<AudioEnhancePreset>("stage_mic_hall");
   const [cleanupNotice, setCleanupNotice] = useState<string | null>(null);
+  const [scanningDrives, setScanningDrives] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
 
@@ -73,6 +75,35 @@ export default function HomePage() {
     }
   }
 
+  async function handleScanExternalDrives() {
+    setScanningDrives(true);
+    setError(null);
+    try {
+      const res = await api.reconnectExternalDrives(true);
+      await load();
+      const remappedCount = res.remapped_projects.length + res.reconnected_projects.length;
+      const discoveredCount = res.discovered_projects.length;
+      const offlineCount = res.offline_projects.length;
+      const driveList = res.scanned_drives.map((d) => `${d.drive_letter}${d.volume_label ? ` (${d.volume_label})` : ""}`).join(", ");
+      const parts: string[] = [];
+      if (remappedCount > 0) parts.push(`reconnected ${remappedCount} project(s) with updated drive letter`);
+      if (discoveredCount > 0) parts.push(`imported ${discoveredCount} existing project(s) from external drive`);
+      if (res.brands_remapped > 0) parts.push(`updated ${res.brands_remapped} brand profile path(s)`);
+      if (parts.length === 0) {
+        parts.push(
+          offlineCount > 0
+            ? `${offlineCount} project drive(s) still disconnected`
+            : "All connected project drives are up to date"
+        );
+      }
+      setCleanupNotice(`${parts.join(" · ")}${driveList ? ` · Scanned: ${driveList}` : ""}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to scan external drives");
+    } finally {
+      setScanningDrives(false);
+    }
+  }
+
   async function handleDelete(projectId: string) {
     await api.deleteProject(projectId);
     await load();
@@ -111,12 +142,22 @@ export default function HomePage() {
           </Link>
           <button
             type="button"
+            disabled={scanningDrives}
+            onClick={handleScanExternalDrives}
+            className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/40 bg-sky-950/35 px-3 py-1.5 text-xs font-medium text-sky-200 hover:bg-sky-700/40 disabled:opacity-50"
+            title="Detect existing projects on external hard disks whose Windows drive letter changed"
+          >
+            <HardDrive className="h-3.5 w-3.5" />
+            {scanningDrives ? "Scanning Drives..." : "Scan External Drives"}
+          </button>
+          <button
+            type="button"
             onClick={async () => {
               const res = await api.cleanupOrphanedStorage();
               setCleanupNotice(
                 res.removed_project_dirs.length > 0
-                  ? `Cleaned ${res.removed_project_dirs.length} leftover folder(s) — freed ${res.freed_mb} MB on C: (${res.c_drive_free_gb} GB free)`
-                  : `C: studio cache is clean (${res.c_drive_free_gb} GB free on C:)`
+                  ? `Cleaned ${res.removed_project_dirs.length} leftover folder(s) — freed ${res.freed_mb} MB on C: (${res.c_drive_free_gb ?? "?"} GB free)`
+                  : `C: studio cache is clean (${res.c_drive_free_gb ?? "?"} GB free on C:)`
               );
             }}
             className="rounded-full border border-emerald-500/40 bg-emerald-950/30 px-3 py-1.5 text-xs font-medium text-emerald-200 hover:bg-emerald-700/40"
@@ -125,7 +166,14 @@ export default function HomePage() {
             Clean Leftover C: Cache
           </button>
           <ApiCostBadge />
-          <div className="flex items-center gap-2 rounded-full border border-slate-800 bg-slate-900/80 px-3.5 py-1.5 text-xs">
+          <div
+            className="flex items-center gap-2 rounded-full border border-slate-800 bg-slate-900/80 px-3.5 py-1.5 text-xs"
+            title={
+              health?.hardware
+                ? `Encoder: ${health.hardware.video_encoder} | CPU: ${health.hardware.cpu_count} cores | RAM: ${health.hardware.total_ram_gb} GB | Remotion concurrency: ${health.hardware.remotion_concurrency} | Whisper: ${health.hardware.whisper_device}`
+                : undefined
+            }
+          >
             <Activity
               className={`h-3.5 w-3.5 ${
                 health?.status === "ok" ? "text-emerald-400" : "text-amber-400"
@@ -133,7 +181,13 @@ export default function HomePage() {
             />
             <span className="text-slate-300">
               {health
-                ? `FFmpeg ${health.ffmpeg.ffmpeg_ok ? "Ready" : "Missing"} · AI: ${health.ai_provider}`
+                ? `FFmpeg ${health.ffmpeg.ffmpeg_ok ? "Ready" : "Missing"}${
+                    health.hardware
+                      ? health.hardware.nvenc_available
+                        ? ` · NVENC (${health.hardware.gpu_name?.replace(/^NVIDIA\s+(GeForce\s+)?/i, "") || "NVIDIA GPU"})`
+                        : ` · CPU (${health.hardware.cpu_count}c)`
+                      : ""
+                  } · AI: ${health.ai_provider}`
                 : "Connecting to API..."}
             </span>
           </div>
@@ -151,6 +205,9 @@ export default function HomePage() {
           {error} — Ensure the FastAPI backend is running on <code className="font-mono">http://127.0.0.1:8000</code>.
         </div>
       )}
+
+      {/* Adaptive GPU Creative Engine, Auto-Setup & Instagram Trend Skill Forge */}
+      <HardwareCreativeEnginePanel health={health} onHardwareUpdated={load} />
 
       {/* New Project Form with 3-Folder Setup & Brand Profile */}
       <form
@@ -299,6 +356,20 @@ export default function HomePage() {
                       </span>
                     ) : null}
                   </p>
+                  {p.workspace_dir ? (
+                    <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-mono text-slate-500 truncate">
+                      <HardDrive className="h-3 w-3 shrink-0" />
+                      <span className="truncate" title={p.workspace_dir}>
+                        {p.workspace_volume_label ? `[${p.workspace_volume_label}] ` : ""}
+                        {p.original_footage_folder || p.workspace_dir}
+                      </span>
+                      {p.storage_available === false ? (
+                        <span className="shrink-0 rounded bg-rose-950/70 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-rose-300">
+                          Drive Offline
+                        </span>
+                      ) : null}
+                    </p>
+                  ) : null}
                 </div>
 
                 <div className="mt-5 flex items-center justify-between">

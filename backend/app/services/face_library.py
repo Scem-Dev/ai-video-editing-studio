@@ -70,12 +70,26 @@ def resolve_faces_folder(
     fallback_dir: Path | None = None,
 ) -> Path:
     """Resolve or auto-create the Faces Directory near the Working Folder (never on C: if working is on D:/E:)."""
+    from app.core.drive_resolver import resolve_path_across_drives, safe_is_dir
+
     if explicit_faces_folder and str(explicit_faces_folder).strip():
-        p = Path(str(explicit_faces_folder).strip().strip('"').strip("'")).resolve()
+        raw_f = str(explicit_faces_folder).strip().strip('"').strip("'")
+        p = Path(raw_f)
+        if not safe_is_dir(p):
+            resolved, remapped, _ = resolve_path_across_drives(raw_f, expect_dir=True)
+            if remapped and resolved is not None:
+                p = resolved
+        p = p.resolve()
         p.mkdir(parents=True, exist_ok=True)
         return p
     if working_folder and str(working_folder).strip():
-        wf = Path(str(working_folder).strip()).resolve()
+        raw_w = str(working_folder).strip()
+        wf = Path(raw_w)
+        if not safe_is_dir(wf):
+            resolved_w, remapped_w, _ = resolve_path_across_drives(raw_w, expect_dir=True)
+            if remapped_w and resolved_w is not None:
+                wf = resolved_w
+        wf = wf.resolve()
         # Place `Faces_Directory` right beside the Working Folder (or inside it if Working Folder is a drive root)
         parent = wf.parent if wf.parent != wf else wf
         cand = parent / "Faces_Directory"
@@ -219,12 +233,40 @@ def _index_file(faces_folder: Path) -> Path:
 
 
 def load_face_directory(faces_folder: str | Path) -> FaceDirectoryIndex:
-    root = Path(faces_folder).resolve()
+    from app.core.drive_resolver import (
+        resolve_path_across_drives,
+        rewrite_paths_in_json_obj,
+        safe_is_dir,
+        split_windows_drive,
+    )
+
+    root = Path(faces_folder)
+    if not safe_is_dir(root):
+        resolved, remapped, _ = resolve_path_across_drives(root, expect_dir=True)
+        if remapped and resolved is not None:
+            root = resolved
+    root = root.resolve()
     root.mkdir(parents=True, exist_ok=True)
     idx_p = _index_file(root)
     if idx_p.is_file():
         try:
-            return FaceDirectoryIndex.model_validate_json(idx_p.read_text(encoding="utf-8"))
+            raw_data = json.loads(idx_p.read_text(encoding="utf-8"))
+            stored_root = str(raw_data.get("faces_folder") or "").strip() if isinstance(raw_data, dict) else ""
+            if stored_root and stored_root.rstrip("\\/").lower() != str(root).rstrip("\\/").lower():
+                replacements: list[tuple[str, str]] = [(stored_root, str(root))]
+                old_sp = split_windows_drive(stored_root)
+                new_sp = split_windows_drive(str(root))
+                if old_sp and new_sp and old_sp[0] != new_sp[0] and old_sp[1].lower() == new_sp[1].lower():
+                    replacements.append((old_sp[0], new_sp[0]))
+                raw_data, changed = rewrite_paths_in_json_obj(raw_data, replacements)
+                idx_obj = FaceDirectoryIndex.model_validate(raw_data)
+                if changed:
+                    try:
+                        save_face_directory(idx_obj)
+                    except OSError:
+                        pass
+                return idx_obj
+            return FaceDirectoryIndex.model_validate(raw_data)
         except Exception:  # noqa: BLE001
             pass
     return FaceDirectoryIndex(faces_folder=str(root), faces=[])

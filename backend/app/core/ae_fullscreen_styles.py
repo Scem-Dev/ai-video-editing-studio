@@ -1071,7 +1071,13 @@ def render_ae_signal_flow_diagram(
     )
     if isinstance(raw_nodes, str):
         raw_nodes = [x.strip() for x in re.split(r"[|>\-,]+", raw_nodes) if x.strip()]
-    nodes = [sanitize_onscreen_text(str(x), max_words=3).upper()[:18] for x in raw_nodes if str(x).strip()][:4]
+    from app.core.render_primitives import clip_text_words
+
+    nodes = [
+        clip_text_words(sanitize_onscreen_text(str(x), max_words=3).upper(), 18)
+        for x in raw_nodes
+        if str(x).strip()
+    ][:4]
     if len(nodes) < 2:
         nodes = ["VOICE INPUT", "AI PROCESS", "SMART ACTION"]
     raw_icons = p.get("icons") if isinstance(p.get("icons"), list) else []

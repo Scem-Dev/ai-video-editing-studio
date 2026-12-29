@@ -1,0 +1,14 @@
+{
+  "skill_name": "Liquid Glass 3D Morph",
+  "ai_summary": "Trending iOS liquid glass morphing card with animated specular sweep.",
+  "layout_archetype": "liquid_glass_morph",
+  "bg_hex": "#0b1120",
+  "accent_hex": "#38bdf8",
+  "secondary_hex": "#a855f7",
+  "text_hex": "#f8fafc",
+  "corner_radius": 32,
+  "entrance_motion": "spring_pop",
+  "font_role": "sans_bold",
+  "badge_label": "KEY INSIGHT",
+  "sample_headline": "LIQUID MOTION"
+}

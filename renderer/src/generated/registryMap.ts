@@ -28,33 +28,36 @@ import Effect_23 from "../../../effects_registry/glass_type/Component";
 import Effect_24 from "../../../effects_registry/glass_widgets/Component";
 import Effect_25 from "../../../effects_registry/headline_wall/Component";
 import Effect_26 from "../../../effects_registry/highlighter_sweep/Component";
-import Effect_27 from "../../../effects_registry/kinetic_dual_font_captions/Component";
-import Effect_28 from "../../../effects_registry/kinetic_keyword_callout/Component";
-import Effect_29 from "../../../effects_registry/kpi_stat_card/Component";
-import Effect_30 from "../../../effects_registry/lower_third/Component";
-import Effect_31 from "../../../effects_registry/map_route_trace/Component";
-import Effect_32 from "../../../effects_registry/newspaper_zoom/Component";
-import Effect_33 from "../../../effects_registry/node_flowchart_card/Component";
-import Effect_34 from "../../../effects_registry/notification_stack/Component";
-import Effect_35 from "../../../effects_registry/orbit/Component";
-import Effect_36 from "../../../effects_registry/phone_fan/Component";
-import Effect_37 from "../../../effects_registry/phone_mockup/Component";
-import Effect_38 from "../../../effects_registry/polaroid_drop/Component";
-import Effect_39 from "../../../effects_registry/profile_wall/Component";
-import Effect_40 from "../../../effects_registry/progress_meter_gauge/Component";
-import Effect_41 from "../../../effects_registry/quote_card_cinematic/Component";
-import Effect_42 from "../../../effects_registry/rabbit_hole/Component";
-import Effect_43 from "../../../effects_registry/red_collage/Component";
-import Effect_44 from "../../../effects_registry/reject_stamp/Component";
-import Effect_45 from "../../../effects_registry/scribble/Component";
-import Effect_46 from "../../../effects_registry/split_flap_counter/Component";
-import Effect_47 from "../../../effects_registry/the_bill/Component";
-import Effect_48 from "../../../effects_registry/tier_list/Component";
-import Effect_49 from "../../../effects_registry/timeline_roadmap/Component";
-import Effect_50 from "../../../effects_registry/tweet_social_card/Component";
-import Effect_51 from "../../../effects_registry/typewriter_terminal/Component";
-import Effect_52 from "../../../effects_registry/ui_world/Component";
-import Effect_53 from "../../../effects_registry/vertical_icon_stepper/Component";
+import Effect_27 from "../../../effects_registry/kinetic_depth_prism/Component";
+import Effect_28 from "../../../effects_registry/kinetic_dual_font_captions/Component";
+import Effect_29 from "../../../effects_registry/kinetic_keyword_callout/Component";
+import Effect_30 from "../../../effects_registry/kpi_stat_card/Component";
+import Effect_31 from "../../../effects_registry/liquid_glass_morph/Component";
+import Effect_32 from "../../../effects_registry/lower_third/Component";
+import Effect_33 from "../../../effects_registry/map_route_trace/Component";
+import Effect_34 from "../../../effects_registry/newspaper_zoom/Component";
+import Effect_35 from "../../../effects_registry/node_flowchart_card/Component";
+import Effect_36 from "../../../effects_registry/notification_stack/Component";
+import Effect_37 from "../../../effects_registry/orbit/Component";
+import Effect_38 from "../../../effects_registry/phone_fan/Component";
+import Effect_39 from "../../../effects_registry/phone_mockup/Component";
+import Effect_40 from "../../../effects_registry/polaroid_drop/Component";
+import Effect_41 from "../../../effects_registry/profile_wall/Component";
+import Effect_42 from "../../../effects_registry/progress_meter_gauge/Component";
+import Effect_43 from "../../../effects_registry/quote_card_cinematic/Component";
+import Effect_44 from "../../../effects_registry/rabbit_hole/Component";
+import Effect_45 from "../../../effects_registry/red_collage/Component";
+import Effect_46 from "../../../effects_registry/reel_kinetic_collage/Component";
+import Effect_47 from "../../../effects_registry/reject_stamp/Component";
+import Effect_48 from "../../../effects_registry/scribble/Component";
+import Effect_49 from "../../../effects_registry/split_flap_counter/Component";
+import Effect_50 from "../../../effects_registry/the_bill/Component";
+import Effect_51 from "../../../effects_registry/tier_list/Component";
+import Effect_52 from "../../../effects_registry/timeline_roadmap/Component";
+import Effect_53 from "../../../effects_registry/tweet_social_card/Component";
+import Effect_54 from "../../../effects_registry/typewriter_terminal/Component";
+import Effect_55 from "../../../effects_registry/ui_world/Component";
+import Effect_56 from "../../../effects_registry/vertical_icon_stepper/Component";
 
 export const REMOTION_EFFECT_REGISTRY: Record<string, React.ComponentType<EffectComponentProps>> = {
   "3d_book_flip": Effect_0,
@@ -84,31 +87,34 @@ export const REMOTION_EFFECT_REGISTRY: Record<string, React.ComponentType<Effect
   "glass_widgets": Effect_24,
   "headline_wall": Effect_25,
   "highlighter_sweep": Effect_26,
-  "kinetic_dual_font_captions": Effect_27,
-  "kinetic_keyword_callout": Effect_28,
-  "kpi_stat_card": Effect_29,
-  "lower_third": Effect_30,
-  "map_route_trace": Effect_31,
-  "newspaper_zoom": Effect_32,
-  "node_flowchart_card": Effect_33,
-  "notification_stack": Effect_34,
-  "orbit": Effect_35,
-  "phone_fan": Effect_36,
-  "phone_mockup": Effect_37,
-  "polaroid_drop": Effect_38,
-  "profile_wall": Effect_39,
-  "progress_meter_gauge": Effect_40,
-  "quote_card_cinematic": Effect_41,
-  "rabbit_hole": Effect_42,
-  "red_collage": Effect_43,
-  "reject_stamp": Effect_44,
-  "scribble": Effect_45,
-  "split_flap_counter": Effect_46,
-  "the_bill": Effect_47,
-  "tier_list": Effect_48,
-  "timeline_roadmap": Effect_49,
-  "tweet_social_card": Effect_50,
-  "typewriter_terminal": Effect_51,
-  "ui_world": Effect_52,
-  "vertical_icon_stepper": Effect_53,
+  "kinetic_depth_prism": Effect_27,
+  "kinetic_dual_font_captions": Effect_28,
+  "kinetic_keyword_callout": Effect_29,
+  "kpi_stat_card": Effect_30,
+  "liquid_glass_morph": Effect_31,
+  "lower_third": Effect_32,
+  "map_route_trace": Effect_33,
+  "newspaper_zoom": Effect_34,
+  "node_flowchart_card": Effect_35,
+  "notification_stack": Effect_36,
+  "orbit": Effect_37,
+  "phone_fan": Effect_38,
+  "phone_mockup": Effect_39,
+  "polaroid_drop": Effect_40,
+  "profile_wall": Effect_41,
+  "progress_meter_gauge": Effect_42,
+  "quote_card_cinematic": Effect_43,
+  "rabbit_hole": Effect_44,
+  "red_collage": Effect_45,
+  "reel_kinetic_collage": Effect_46,
+  "reject_stamp": Effect_47,
+  "scribble": Effect_48,
+  "split_flap_counter": Effect_49,
+  "the_bill": Effect_50,
+  "tier_list": Effect_51,
+  "timeline_roadmap": Effect_52,
+  "tweet_social_card": Effect_53,
+  "typewriter_terminal": Effect_54,
+  "ui_world": Effect_55,
+  "vertical_icon_stepper": Effect_56,
 };

@@ -610,7 +610,9 @@ def generate_storyboard(
         duration,
         editing_intensity=editing_intensity,
     )
-    tier1_index = [item.model_dump(mode="json") for item in registry.get_tier1_index()]
+    from app.services.hybrid_creative_copilot import format_compact_tier1_catalog
+
+    tier1_index = format_compact_tier1_catalog(registry)
 
     intensity_directive = {
         "low": (
@@ -646,6 +648,10 @@ def generate_storyboard(
         )
 
     from app.services.creative_director import detect_speech_silence_gaps
+    from app.services.hybrid_creative_copilot import (
+        build_aesthetic_dna_prompt_block,
+        select_fresh_aesthetic_dna,
+    )
 
     silence_gaps = detect_speech_silence_gaps(
         bilingual_st,
@@ -653,6 +659,14 @@ def generate_storyboard(
         visual_analysis=visual_analysis,
         min_gap_sec=1.5,
     )
+    tr_sample = " ".join(
+        (c.get("english_meaning") or c.get("spoken_text") or "") for c in candidates[:6]
+    )
+    aesthetic_dna, banned_recent_dna = select_fresh_aesthetic_dna(
+        project_id=project_id,
+        transcript_excerpt=tr_sample,
+    )
+    dna_block = build_aesthetic_dna_prompt_block(aesthetic_dna, banned_recent_dna, registry=registry)
     payload = {
         "project_id": project_id,
         "master_cut_version": master_cut_version,
@@ -660,12 +674,22 @@ def generate_storyboard(
         "style_profile": style_profile,
         "editing_intensity": editing_intensity,
         "visual_style_mode": visual_style_mode,
+        "aesthetic_dna": {
+            "dna_id": aesthetic_dna.dna_id,
+            "display_name": aesthetic_dna.display_name,
+            "motion_feel": aesthetic_dna.motion_feel,
+            "accent_hex": aesthetic_dna.accent_hex,
+            "hero_effects": list(aesthetic_dna.hero_effects),
+        },
         "orientation": orientation,
         "resolution": {"width": vid_w, "height": vid_h},
         "duration_sec": duration,
         "media_pool": media_pool or {"items": []},
         "silence_and_demo_gaps": silence_gaps,
-        "candidate_beats": candidates,
+        "candidate_beats": [
+            {k: v for k, v in c.items() if k != "keyframe_path"} for c in candidates
+        ],
+        "tier1_effects_index_format": "id|category|track|summary|tags",
         "tier1_effects_index": tier1_index,
     }
     gap_directive = (
@@ -682,12 +706,13 @@ def generate_storyboard(
     )
     user_prompt = (
         "Watch the stitched A-roll video and analyze the bilingual dialogue beats (`spoken_text` + `english_meaning`) "
-        "alongside the Tier-1 Effects Index.\n"
+        "alongside the compact Tier-1 Effects Index (`id|category|track|summary|tags`).\n"
         f"- {intensity_directive}\n"
         f"- {style_directive}"
         f"{gap_directive}"
+        f"\n\n{dna_block}"
         f"{pref_block}\n\n"
-        f"```json\n{json.dumps(payload, ensure_ascii=False, indent=2)}\n```"
+        f"```json\n{json.dumps(payload, ensure_ascii=False, separators=(',', ':'))}\n```"
     )
 
     with api_cost_context(project_id, "storyboard"):
@@ -700,7 +725,7 @@ def generate_storyboard(
         )
 
     valid_ids = {item.id for item in registry.list_effects()}
-    learned_ids = [eid for eid in sorted(valid_ids) if eid.startswith("learned_")]
+    learned_ids = [eid for eid in sorted(valid_ids) if eid.startswith(("learned_", "trend_"))]
     kf_by_beat = {c["beat_id"]: c["keyframe_path"] for c in candidates}
     en_by_beat = {c["beat_id"]: c["english_meaning"] for c in candidates}
     cleaned_beats = []

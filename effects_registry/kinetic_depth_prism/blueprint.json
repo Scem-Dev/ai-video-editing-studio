@@ -1,0 +1,14 @@
+{
+  "skill_name": "3D Kinetic Depth Prism",
+  "ai_summary": "Rotating 3D layered depth prism card with orbiting neon accent.",
+  "layout_archetype": "kinetic_3d_ribbon",
+  "bg_hex": "#09090b",
+  "accent_hex": "#ec4899",
+  "secondary_hex": "#22d3ee",
+  "text_hex": "#ffffff",
+  "corner_radius": 26,
+  "entrance_motion": "spring_pop",
+  "font_role": "display_condensed",
+  "badge_label": "DEPTH MODE",
+  "sample_headline": "NEXT LEVEL 3D"
+}

@@ -59,10 +59,51 @@ def _rotation_file(storage_root: Path | None = None) -> Path:
     return _skills_dir(storage_root) / "graphic_rotation.json"
 
 
+def reconcile_brand_profile_drives(
+    storage_root: Path | None = None,
+    *,
+    mounts: Any = None,
+) -> int:
+    """Remap stale external drive letters in `brand_profiles.json` (`default_broll_folder`, memes, logo)."""
+    from app.core.drive_resolver import resolve_path_across_drives
+
+    p = _brands_file(storage_root)
+    if not p.is_file():
+        return 0
+    try:
+        raw = json.loads(p.read_text(encoding="utf-8"))
+        items = [BrandProfile.model_validate(item) for item in raw]
+    except Exception:  # noqa: BLE001
+        return 0
+
+    changed_brands = 0
+    for b in items:
+        b_changed = False
+        for attr, expect_dir in (
+            ("default_broll_folder", True),
+            ("default_comedy_memes_folder", True),
+            ("logo_path", False),
+        ):
+            val = getattr(b, attr, None)
+            if not val:
+                continue
+            resolved, remapped, _ = resolve_path_across_drives(val, expect_dir=expect_dir, mounts=mounts)
+            if remapped and resolved is not None and str(resolved) != val:
+                setattr(b, attr, str(resolved))
+                b_changed = True
+        if b_changed:
+            changed_brands += 1
+
+    if changed_brands:
+        _save_brand_profiles(items, storage_root)
+    return changed_brands
+
+
 def list_brand_profiles(storage_root: Path | None = None) -> list[BrandProfile]:
     p = _brands_file(storage_root)
     if not p.is_file():
         return []
+    reconcile_brand_profile_drives(storage_root=storage_root)
     try:
         raw = json.loads(p.read_text(encoding="utf-8"))
         return [BrandProfile.model_validate(item) for item in raw]

@@ -1,8 +1,11 @@
-"""Gemini API Token, Cost Ledger, Flex Settings & Upfront Cost Estimates Router."""
+"""Gemini API Token, Cost Ledger, Real-Time SSE Stream, Flex Settings & Upfront Cost Estimates Router."""
 
 from __future__ import annotations
 
+import json
+
 from fastapi import APIRouter, Query
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from app.core.cost_tracker import (
@@ -12,6 +15,7 @@ from app.core.cost_tracker import (
     estimate_stage_costs,
     get_billing_settings,
     get_usage_summary,
+    subscribe_usage_events,
     update_billing_settings,
 )
 
@@ -29,6 +33,25 @@ class BillingSettingsPatch(BaseModel):
 @router.get("", response_model=UsageSummaryOut)
 def read_api_usage(project_id: str | None = Query(default=None)) -> UsageSummaryOut:
     return get_usage_summary(project_id=project_id)
+
+
+@router.get("/stream")
+async def stream_api_usage(project_id: str | None = Query(default=None)):
+    """Real-time SSE stream pushing updated API cost summaries immediately as each AI reply arrives."""
+
+    async def event_generator():
+        async for payload in subscribe_usage_events(project_id=project_id):
+            yield f"data: {json.dumps(payload)}\n\n"
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache, no-transform",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @router.get("/settings", response_model=StudioBillingSettings)

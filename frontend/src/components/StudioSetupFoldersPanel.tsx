@@ -162,6 +162,9 @@ export function StudioSetupFoldersPanel({
   const [subtitleStyleOverride, setSubtitleStyleOverride] = useState<
     "auto" | "cinematic_dual_font" | "cinematic_two_line" | "cinematic_word_highlight"
   >(initOpts?.subtitle_style_override ?? "auto");
+  const [transcribeMode, setTranscribeMode] = useState<"auto" | "gemini" | "whisper">(
+    initOpts?.transcribe_mode ?? "auto"
+  );
   const [stoppingAutopilot, setStoppingAutopilot] = useState(false);
   const [cleaningCaches, setCleaningCaches] = useState(false);
   const [previewManifest, setPreviewManifest] = useState<{
@@ -263,6 +266,7 @@ export function StudioSetupFoldersPanel({
         export_davinci_package: boolean;
         subtitle_style_override: "auto" | "cinematic_dual_font" | "cinematic_two_line" | "cinematic_word_highlight";
         single_stitched_aroll: boolean;
+        transcribe_mode: "auto" | "gemini" | "whisper";
       }>
     ) => {
       try {
@@ -302,6 +306,7 @@ export function StudioSetupFoldersPanel({
       setExportDavinciPackage(o.export_davinci_package);
       setSubtitleStyleOverride(o.subtitle_style_override);
       setSingleStitchedARoll(o.single_stitched_aroll);
+      setTranscribeMode(o.transcribe_mode ?? "auto");
     }
   }, [
     project.original_footage_folder,
@@ -1140,8 +1145,29 @@ export function StudioSetupFoldersPanel({
             </div>
           </div>
 
-          {/* Row 2: Subtitle Style, AI B-Roll Fallbacks, Split-Screen Hook & Follow CTA */}
+          {/* Row 2: Transcription Engine, Subtitle Style, AI B-Roll Fallbacks, Split-Screen Hook & Follow CTA */}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-800/70 pt-2.5">
+            <label
+              className="inline-flex items-center gap-1.5"
+              title="Choose Gemini Cloud STT (Flex -50% with automatic Standard fallback for best multilingual accuracy) or Local Faster-Whisper (₹0 offline, zero API errors)"
+            >
+              <Mic className="h-3 w-3 text-sky-400" />
+              <span className="font-semibold text-sky-200">Transcription:</span>
+              <select
+                value={transcribeMode}
+                disabled={autopilotRunning}
+                onChange={(e) => {
+                  const next = e.target.value as "auto" | "gemini" | "whisper";
+                  setTranscribeMode(next);
+                  void persistStudioOptions({ transcribe_mode: next });
+                }}
+                className="rounded-lg border border-sky-500/35 bg-slate-900 px-2 py-0.5 text-[11px] font-medium text-white disabled:opacity-50"
+              >
+                <option value="auto">Gemini Cloud (Flex → Std Fallback)</option>
+                <option value="whisper">Local Whisper (₹0 Offline GPU/CPU)</option>
+              </select>
+            </label>
+
             {subtitlesEnabled && (
               <label className="inline-flex items-center gap-1.5">
                 <Sparkles className="h-3 w-3 text-emerald-400" />
@@ -1776,6 +1802,7 @@ export function StudioSetupFoldersPanel({
 
         <JobProgressBar
           jobId={autopilotJobId}
+          projectId={project.id}
           variant="autopilot"
           isStarting={autopilotRunning && !autopilotJobId}
           startingTitle={

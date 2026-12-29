@@ -49,12 +49,15 @@ def _project_folders(project: Project, storage: StorageManager) -> tuple[Path | 
 
 @router.get("")
 def list_project_faces(project_id: str, db: Session = Depends(get_db)):
+    from app.core.drive_resolver import reconcile_project_drives
+
     project = db.get(Project, project_id)
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
+    reconcile_project_drives(db, project)
     storage = StorageManager()
     _, _, faces_dir = _project_folders(project, storage)
-    if not project.faces_folder_path:
+    if project.faces_folder_path != str(faces_dir):
         project.faces_folder_path = str(faces_dir)
         db.commit()
 

@@ -410,29 +410,52 @@ _ONNX_MATTE_SESS: tuple[str, Any] | None = None
 _ONNX_MATTE_CHECKED = False
 
 
+def _release_onnx_matte_session() -> None:
+    """Release ONNX matting session when VRAM scheduler switches GPU stages on 8 GB GPUs."""
+    global _ONNX_MATTE_SESS, _ONNX_MATTE_CHECKED
+    _ONNX_MATTE_SESS = None
+    _ONNX_MATTE_CHECKED = False
+
+
 def _get_onnx_matte_session() -> tuple[str, Any] | None:
-    """Optionally load local ONNX person-matting model (IS-Net / BiRefNet) if present on disk ($0 local)."""
+    """Load local ONNX person-matting model (BiRefNet / IS-Net) with automatic CUDA/DirectML GPU acceleration."""
     global _ONNX_MATTE_SESS, _ONNX_MATTE_CHECKED
     if _ONNX_MATTE_CHECKED:
         return _ONNX_MATTE_SESS
     _ONNX_MATTE_CHECKED = True
     try:
         import onnxruntime as ort  # type: ignore[import-not-found]
+        from app.core.hardware_profile import register_venv_nvidia_dll_dirs
+        from app.core.vram_scheduler import vram_scheduler
+
+        register_venv_nvidia_dll_dirs()
     except Exception:  # noqa: BLE001
         return None
     candidates = [
-        ("isnet", Path(__file__).resolve().parent.parent / "assets" / "matting" / "isnet.onnx"),
         ("birefnet", Path(__file__).resolve().parent.parent / "assets" / "matting" / "birefnet-lite.onnx"),
+        ("birefnet", Path(__file__).resolve().parent.parent / "assets" / "matting" / "birefnet.onnx"),
+        ("isnet", Path(__file__).resolve().parent.parent / "assets" / "matting" / "isnet.onnx"),
         ("isnet", Path(__file__).resolve().parent.parent / "assets" / "eclipse" / "isnet.onnx"),
-        ("isnet", Path.home() / ".eclipse" / "models" / "isnet.onnx"),
         ("birefnet", Path.home() / ".eclipse" / "models" / "birefnet-lite.onnx"),
+        ("isnet", Path.home() / ".eclipse" / "models" / "isnet.onnx"),
     ]
+    avail_providers = list(ort.get_available_providers())
+    preferred_providers: list[str] = []
+    for p in ("CUDAExecutionProvider", "DmlExecutionProvider", "CPUExecutionProvider"):
+        if p in avail_providers:
+            preferred_providers.append(p)
+    if not preferred_providers:
+        preferred_providers = ["CPUExecutionProvider"]
+
     for kind, path in candidates:
         if path.is_file():
             try:
+                if "CUDAExecutionProvider" in preferred_providers or "DmlExecutionProvider" in preferred_providers:
+                    vram_scheduler.acquire_stage("matting")
+                    vram_scheduler.register_release_hook("matting", _release_onnx_matte_session)
                 so = ort.SessionOptions()
                 so.log_severity_level = 3
-                sess = ort.InferenceSession(str(path), so, providers=["CPUExecutionProvider"])
+                sess = ort.InferenceSession(str(path), so, providers=preferred_providers)
                 _ONNX_MATTE_SESS = (kind, sess)
                 return _ONNX_MATTE_SESS
             except Exception:  # noqa: BLE001
