@@ -36,6 +36,7 @@ storage/palette_usage_history.json
 storage/aesthetic_dna_history.json
 storage/hardware_auto_config.json
 storage/job_timings.jsonl
+storage/voice_profiles.json
 storage/transcript_cache/
 storage/diagnostics/
 storage/learned_skills/

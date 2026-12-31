@@ -10,10 +10,12 @@ Supports both a **5-stage human-in-the-loop editing studio** (with immutable ver
 
 - **5-Stage Human-in-the-Loop Pipeline + 1-Click Autopilot**
   - Run each stage interactively with manual review and AI copilot refinements, or run end-to-end **Full Autopilot** with crash-resumable checkpoints, `720p` preview approval gates, and selective `1080p`/`4K` HQ rendering.
-- **Zero-Touch Plugin Registry (`174` Built-In Effects + Trend Skill Forge)**
-  - Every effect lives under `effects_registry/<effect_id>/` with a strict JSON Schema `manifest.json` and renderer (`renderer.py` and/or Remotion `Component.tsx`), including `kinetic_depth_prism`, `liquid_glass_morph`, and `reel_kinetic_collage`.
-  - Auto-discovered at runtime by the backend and Remotion (`sync-registry.mjs`, `57` Remotion components) with **Two-Tier AI exposure** (Tier-1 compact index for Storyboarding; Tier-2 full parameter schemas for Creative Direction & validation).
+- **Zero-Touch Plugin Registry (`175` Built-In Effects + Trend Skill Forge)**
+  - Every effect lives under `effects_registry/<effect_id>/` with a strict JSON Schema `manifest.json` and renderer (`renderer.py` and/or Remotion `Component.tsx`), including `kinetic_depth_prism`, `liquid_glass_morph`, `reel_kinetic_collage`, and `cold_viewer_context_banner`.
+  - Auto-discovered at runtime by the backend and Remotion (`sync-registry.mjs`) with **Two-Tier AI exposure** (Tier-1 compact index for Storyboarding; Tier-2 full parameter schemas for Creative Direction & validation).
   - Includes an automated **Trend Skill Forge** (`trend_skill_forge.py`) that synthesizes and 3-stage sandbox-verifies new zero-touch effect plugins with automatic rollback on failure.
+- **Cold-Viewer Context & Cloned-Voice Intro Bridges**
+  - Detects Shorts whose opening lacks context for first-time viewers (`ColdViewerContextCard.tsx`) and adds either a zero-runtime opening story header (`cold_viewer_context_banner`) or a 3-second opening voiceover bridge in the speaker's own voice (`voice_bridge_service.py` via `gemini-3.8-flash-tts` or quick mic recording).
 - **Hybrid Local GPU Creative Engine & Hardware Auto-Adaptation**
   - Automatically profiles host CPU, RAM, NVIDIA GPU/VRAM, `h264_nvenc`, CUDA Faster-Whisper, and Ollama local models (`hardware_profile.py`, `vram_scheduler.py`, `HardwareCreativeEnginePanel.tsx`).
   - Pairs Gemini Cloud Direction with local GPU LLMs (Ollama) at `$0` API cost and rotates across **10 Aesthetic DNA Worlds** (`hybrid_creative_copilot.py`) to eliminate repetitive visuals across consecutive videos.
@@ -21,8 +23,9 @@ Supports both a **5-stage human-in-the-loop editing studio** (with immutable ver
   - Exports a complete editable package: multi-track **FCPXML 1.10**, `.srt` subtitles, original camera footage links, B-roll & AI visuals, individual **Apple ProRes 4444 transparent `.mov`** motion graphics overlays, separated voice/SFX/music `.wav` stems, and mathematically sampled **33×33×33 `.cube` 3D LUTs**.
 - **Spatial Awareness & Depth-Layered Compositing**
   - Samples face bounding boxes, eye-line height, subject matting masks, negative-space safe zones, motion energy, and dominant colors so text, callouts, and behind-subject graphics never obstruct the speaker.
-- **Studio Asset, Reliability & Cost Telemetry**
-  - **3-Folder Self-Contained Vault** with automatic **external drive letter remapping** (`drive_resolver.py`), **Brand Profiles**, **Faces Directory**, **Vector Vault**, **15-Video Graphic Diversity Rotation**, **Stage-Mic Broadcast Audio Enhancement**, and **Multilingual Support**.
+- **Studio Asset, In-App Key Management & Cost Telemetry**
+  - **In-App API Key Manager** (`ApiKeyManager.tsx`, `api_key_manager.py`): save, test, and rotate Gemini (primary, Free, Paid) and stock keys directly in the UI with masked previews and live error banners—no manual `.env` editing needed.
+  - **3-Folder Self-Contained Vault** with automatic **external drive letter remapping** (`drive_resolver.py`), **Brand Profiles**, **Faces Directory**, **Vector Vault**, **15-Video Graphic Diversity Rotation**, **Stage-Mic & Expo Crowd Broadcast Audio Enhancement**, and **Multilingual Support**.
   - **Dual-Key Gemini Failover** (Free → Paid tier auto-failover), strict **Gemini ≥ 3.8 non-lite model floor**, live **SSE API Cost Streaming** with spend caps, and hardware-calibrated **Job ETA Estimation** (`eta_estimator.py`).
 - **Offline Mock Mode & Immutable Versioning**
   - Swap `AI_PROVIDER=mock` (or `AI_PROVIDER=ollama` for local GPU) to run pipelines and automated tests without consuming cloud quota. Every stage writes versioned artifacts (`v1`, `v2`, …) and never mutates original uploaded footage.
@@ -56,14 +59,14 @@ flowchart LR
 
 ---
 
-## Effects Registry (`174` Plugins)
+## Effects Registry (`175` Plugins)
 
 All effects are auto-discovered from `effects_registry/<effect_id>/manifest.json`:
 
 | Category | Count | Engine Breakdown |
 | --- | ---: | --- |
-| `ui_graphic` | 57 | **FFmpeg / OpenCV (`ffmpeg_cv`):** 121 |
-| `stylistic` | 30 | **Remotion 2D (`remotion_2d`):** 38 |
+| `ui_graphic` | 58 | **FFmpeg / OpenCV (`ffmpeg_cv`):** 121 |
+| `stylistic` | 30 | **Remotion 2D (`remotion_2d`):** 39 |
 | `typography` | 27 | **Remotion 3D / Three.js (`remotion_3d`):** 15 |
 | `matting_depth` | 24 | |
 | `3d_object` | 16 | |
@@ -96,7 +99,26 @@ Verify your environment with `python scripts/check_deps.py`:
 
 ## Quick Start
 
-### 1. Clone and configure environment
+### Option 1: Automated Setup with Antigravity (Recommended — Easiest)
+
+Because this studio combines Python, Node.js, Remotion, FFmpeg, and optional GPU/CUDA/Ollama acceleration, the fastest and most reliable way to install it on any PC is using **Google Antigravity**:
+
+1. **Install Antigravity** on your PC and download or clone this repository:
+   ```bash
+   git clone https://github.com/Scem-Dev/ai-video-editing-studio.git
+   ```
+2. **Open the `ai-video-editing-studio` folder in Antigravity.**
+3. **Paste this setup prompt into Antigravity:**
+   > *"Set up this project for my PC: check Python/Node/FFmpeg/GPU prerequisites, install backend/frontend/renderer dependencies, sync the Remotion effect registry, configure `.env`, verify the app boots cleanly, and create a one-click Desktop run icon so I can launch the app by double-clicking it."*
+4. **Double-click the Desktop launcher icon** created for you—the Studio opens automatically at **http://127.0.0.1:3000**.
+
+> **Tip for clean updates:** Keep PC-specific settings in `.env` and your launcher shortcut on your Desktop (outside the git repo) so future `git pull` updates stay conflict-free.
+
+---
+
+### Option 2: Manual Setup (CLI)
+
+#### 1. Clone and configure environment
 
 ```bash
 git clone https://github.com/Scem-Dev/ai-video-editing-studio.git
@@ -104,13 +126,13 @@ cd ai-video-editing-studio
 cp .env.example .env
 ```
 
-Edit `.env` and add your keys (project `.env` takes precedence over ambient shell variables):
+You can either enter your API keys right inside the **API Keys** panel once the app launches, or edit `.env` directly (project `.env` takes precedence over ambient shell variables):
 - Set `AI_PROVIDER=gemini` and `GEMINI_API_KEY=...` for live Gemini editing (optionally add `GEMINI_FREE_API_KEY` + `GEMINI_PAID_API_KEY` for automatic Free → Paid quota failover),
 - Set `AI_PROVIDER=ollama` to run with a local GPU LLM via Ollama, **or**
 - Set `AI_PROVIDER=mock` to run offline without API quota.
 - Optionally add `PEXELS_API_KEY` and/or `PIXABAY_API_KEY` for online stock B-roll (local stock folders work offline).
 
-### 2. Install dependencies
+#### 2. Install dependencies
 
 ```bash
 # Check system prerequisites
@@ -126,7 +148,7 @@ cd frontend && npm install && cd ..
 cd renderer && npm install && npm run sync-registry && cd ..
 ```
 
-### 3. Start the Studio
+#### 3. Start the Studio
 
 **Windows (PowerShell):**
 ```powershell
@@ -153,6 +175,38 @@ cd frontend && npm run dev
 ```
 
 Open **http://127.0.0.1:3000** in your browser.
+
+---
+
+## How to Use the Studio
+
+### 1. Configure API Keys (or Local GPU)
+- Click **API Keys** in the top bar of the Studio to enter and test your **Gemini API key** (plus optional **Paid Fallback** key and Pexels/Pixabay keys). Keys are saved locally to `.env` (never committed to git) and take effect immediately without restarting.
+- If you have an NVIDIA GPU with **Ollama** installed, check the **Hardware & Creative Engine** panel—the Studio automatically detects your GPU/VRAM, selects NVENC hardware encoding, and pairs your local LLM with Gemini for `$0` local creative polish passes.
+
+### 2. Create a Project & Link Your 3 Vault Folders
+Inside a project's **Setup & Folders** tab, pick up to three folders on your PC or external drive (original footage is **never modified or overwritten**):
+
+| Folder | Required? | What to Put Inside | How the Studio Uses It |
+| --- | --- | --- | --- |
+| **Working Folder** *(Original Footage)* | **Yes** | Your raw A-roll camera clips for this shoot (and optional external mic audio) | Streams your clips directly without duplicating raw files to `C:`, stores project proxies/metadata alongside the shoot, and writes finished exports (`Final Edited`, `AI Check <20MB`, and optional DaVinci Resolve packages) inside it. Automatically remaps drive letters if you plug the external drive into a different USB port later. |
+| **B-Roll Folder** | Optional | Your reusable library of product shots, cutaway clips, and local stock footage | Indexes clip metadata inside its own `_ai_studio_intel\` subfolder and automatically pulls matching B-roll across all projects offline—zero copying of raw files. |
+| **Comedy / Meme Folder** | Optional *(Experimental — Not Yet Fully Tested)* | Short reaction clips or meme cutaways | Indexes into its own `_ai_studio_intel\` subfolder for comedic punctuation. **Note:** Meme-folder matching and timing have **not been fully tested yet**—leave this blank for the most predictable results, or test it experimentally. |
+
+### 3. Tune Project Settings (Optional)
+- **Audio Preset:** Pick `Stage Mic / Hall Broadcast` (default), `Expo / Event Voice Isolate` (removes PA & crowd noise while keeping light ambience), `Commercial Agency Broadcast Voice`, or `Studio Light Polish`—and audition a Before/After preview clip.
+- **Brand & Style:** Add your Brand Profile, speaker/company context, subtitle style, editing intensity, aspect ratio (`9:16` vertical Shorts or `16:9` horizontal), and optional **Cold-Viewer Context / Cloned Voice Bridge**.
+
+### 4. Run 1-Click Full Autopilot (or Use the 5-Stage Studio)
+- **1-Click Full Autopilot (Fastest):** Generates `720p` draft previews first (with crash-resumable checkpoints and live ETA + INR cost tracking). Watch the drafts, check off the Shorts you love, and click **Render Approved in 1080p / 4K** (plus optional **DaVinci Resolve FCPXML** export).
+- **5-Stage Human-in-the-Loop Studio:** Step through **Stage 1 (Ingest) → Stage 2 (Transcript, Script & Cold-Viewer Context Approval) → Stage 3 (Master Cut & Visual Analysis) → Stage 4 (Storyboard & Composition) → Stage 5 (Render & QA)** whenever you want manual creative control.
+
+### 5. Need Help or Want to Customize? Ask Antigravity!
+If you run into any issue, error message, slow render, or want to tweak how the app behaves on your PC, simply open this repo in **Antigravity** and ask directly—for example:
+- *"My render failed on Stage 5—check the logs and fix it for my PC."*
+- *"Check if my GPU and Ollama are being used properly, and optimize render speed."*
+- *"I moved my Working Folder to a new drive and clips aren't loading—help me reconnect it."*
+- *"Add a new custom title card effect to `effects_registry/` matching my brand colors."*
 
 ---
 
@@ -223,21 +277,21 @@ ai-video-editing-studio/
 │   ├── app/
 │   │   ├── ai/              # AIProvider abstraction, Gemini/Ollama/Mock providers & prompts
 │   │   ├── assets/          # Bundled style-pack fonts, art, and reference assets
-│   │   ├── core/            # FFmpeg utils, hardware profiler, VRAM scheduler, ETA/cost tracker, drive resolver
+│   │   ├── core/            # FFmpeg utils, API key manager, hardware profiler, VRAM scheduler, ETA/cost tracker, drive resolver
 │   │   ├── db/              # SQLAlchemy models & SQLite initialization
 │   │   ├── routers/         # 18 FastAPI routers (projects, autopilot, script, vision, qa, etc.)
 │   │   ├── schemas/         # Strict Pydantic v2 contracts (EDL, Storyboard, Composition, QA)
-│   │   └── services/        # Pipeline services, Autopilot, Hybrid Copilot, Trend Skill Forge, DaVinci/FCPXML export
-│   └── tests/               # 62 pytest suites covering pipeline, GPU engine, schemas, effects & exports
+│   │   └── services/        # Pipeline services, Autopilot, Hybrid Copilot, Trend Skill Forge, Voice Bridge, DaVinci/FCPXML export
+│   └── tests/               # 64 pytest suites covering pipeline, GPU engine, API keys, voice/context, effects & exports
 ├── frontend/
 │   └── src/
 │       ├── app/             # Next.js 15 App Router pages (Studio, Vector Vault, Skill QA Log)
-│       ├── components/      # Stage 1–5 UIs, Timeline Studio, Hardware GPU Engine, Live Cost/ETA & Brand/Skill panels
+│       ├── components/      # Stage 1–5 UIs, API Key Manager, Cloned Voice & Context cards, Hardware GPU Engine & Timeline Studio
 │       └── lib/             # API client, live SSE usage hook & Zod schemas mirroring backend Pydantic models
 ├── renderer/
 │   ├── scripts/             # sync-registry.mjs (auto-registers Remotion effect plugins)
 │   └── src/                 # OverlayComposition, 2D motion primitives, 3D Three.js scene
-├── effects_registry/        # 174 self-contained visual, typography, 3D & matting effect plugins
+├── effects_registry/        # 175 self-contained visual, typography, 3D & matting effect plugins
 ├── scripts/                 # check_deps.py, launch_studio.ps1, dev.ps1, dev.sh, smoke_test.py, asset installers
 ├── storage/                 # Local SQLite DB (ignored), vector_vault SVGs & media vault folders
 ├── ARCHITECTURE_RULES.md    # Engineering invariants & schema contracts

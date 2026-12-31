@@ -26,6 +26,7 @@ from typing import Any, TypeVar
 
 from app.ai.base import AIProvider, UploadedMediaHandle
 from app.config import get_settings
+from app.core.api_key_manager import api_health_tracker
 from app.core.cost_tracker import (
     assert_within_spend_cap,
     extract_sdk_usage_detailed,
@@ -143,6 +144,29 @@ def _is_zero_quota_err(exc: Exception) -> bool:
     return ("limit: 0" in low) or ("limit:0" in low)
 
 
+def _is_transient_transport_err(exc: Exception) -> bool:
+    """Detect dropped HTTP/2 keep-alive sockets & transient mid-request server disconnects."""
+    cls_name = type(exc).__name__.lower()
+    low = str(exc).lower()
+    if any(tok in cls_name for tok in ("remoteprotocolerror", "readerror", "connecterror", "protocolerror", "connectionreset")):
+        return True
+    return any(
+        tok in low
+        for tok in (
+            "server disconnected",
+            "without sending a response",
+            "remoteprotocolerror",
+            "connection reset",
+            "connection aborted",
+            "broken pipe",
+            "unexpected eof",
+            "incomplete chunked read",
+            "peer closed connection",
+            "stream reset",
+        )
+    )
+
+
 def _make_genai_client(api_key: str) -> Any:
     from google import genai
     from google.genai import types
@@ -165,12 +189,37 @@ def run_genai_with_free_then_paid(
     settings = get_settings()
     free_key, paid_key = settings.resolved_gemini_keys
     if not free_key and not paid_key:
-        raise ValueError("GEMINI_API_KEY is not configured. Set it in `.env` or use AI_PROVIDER=mock.")
+        api_health_tracker.record_missing_key()
+        raise ValueError("GEMINI_API_KEY is not configured. Open API Keys in the app to save your key.")
+
+    def _invoke_with_transport_retry(api_key: str, tier_label: str) -> _T:
+        last_exc: Exception | None = None
+        for attempt in range(3):
+            check_not_cancelled()
+            client = _make_genai_client(api_key)
+            try:
+                return fn(client, tier_label)
+            except Exception as exc:  # noqa: BLE001
+                last_exc = exc
+                if _is_transient_transport_err(exc) and attempt + 1 < 3:
+                    logger.warning(
+                        "Gemini %s connection dropped for '%s' (attempt %d/3): %s — retrying on fresh client.",
+                        tier_label,
+                        model_name,
+                        attempt + 1,
+                        exc,
+                    )
+                    time.sleep(2.0 * (attempt + 1))
+                    continue
+                raise
+        assert last_exc is not None
+        raise last_exc
 
     if free_key and is_free_tier_available_for_model(model_name):
-        free_client = _make_genai_client(free_key)
         try:
-            return fn(free_client, "free"), "free"
+            res = _invoke_with_transport_retry(free_key, "free")
+            api_health_tracker.record_api_success(key_slot="gemini_api_key")
+            return res, "free"
         except Exception as exc:  # noqa: BLE001
             if _is_quota_or_rate_err(exc) and paid_key:
                 cd = mark_free_tier_cooldown(model_name, exc)
@@ -180,15 +229,26 @@ def run_genai_with_free_then_paid(
                     int(cd),
                 )
             elif not paid_key:
+                api_health_tracker.record_api_failure(exc, key_slot="gemini_api_key", model=model_name)
                 raise
 
     if paid_key:
-        paid_client = _make_genai_client(paid_key)
-        return fn(paid_client, "paid"), "paid"
+        try:
+            res = _invoke_with_transport_retry(paid_key, "paid")
+            api_health_tracker.record_api_success(key_slot="gemini_paid_api_key")
+            return res, "paid"
+        except Exception as exc:  # noqa: BLE001
+            api_health_tracker.record_api_failure(exc, key_slot="gemini_paid_api_key", model=model_name)
+            raise
 
     # Only free_key exists (cooled down, retry anyway so caller receives live status/error)
-    free_client = _make_genai_client(free_key or "")
-    return fn(free_client, "free"), "free"
+    try:
+        res = _invoke_with_transport_retry(free_key or "", "free")
+        api_health_tracker.record_api_success(key_slot="gemini_api_key")
+        return res, "free"
+    except Exception as exc:  # noqa: BLE001
+        api_health_tracker.record_api_failure(exc, key_slot="gemini_api_key", model=model_name)
+        raise
 
 
 @contextmanager
@@ -219,13 +279,30 @@ class GeminiAIProvider(AIProvider):
 
         self.api_key = self.paid_api_key or self.free_api_key or ""
         if not self.api_key or self.api_key == "your_gemini_api_key_here":
-            raise ValueError("GEMINI_API_KEY is not configured. Set it in `.env` or use AI_PROVIDER=mock.")
+            api_health_tracker.record_missing_key()
+            raise ValueError("GEMINI_API_KEY is not configured. Open API Keys in the app to save your key.")
         self.default_model = default_model or settings.gemini_model_script_director
 
         self._free_client: Any = _make_genai_client(self.free_api_key) if self.free_api_key else None
         self._paid_client: Any = _make_genai_client(self.paid_api_key) if self.paid_api_key else None
         # Backwards-compatible attribute for tests/callers inspecting `provider._client`
         self._client: Any = self._paid_client or self._free_client
+
+    def _reset_client(self, tier: str) -> Any:
+        """Rebuild a fresh `genai.Client` (new httpx pool) after a dropped keep-alive/HTTP2 socket."""
+        if tier == "free" and self.free_api_key:
+            self._free_client = _make_genai_client(self.free_api_key)
+            if self._paid_client is None:
+                self._client = self._free_client
+            return self._free_client
+        if self.paid_api_key:
+            self._paid_client = _make_genai_client(self.paid_api_key)
+            self._client = self._paid_client
+            return self._paid_client
+        if self.api_key:
+            self._client = _make_genai_client(self.api_key)
+            return self._client
+        return self._client
 
     def _upload_to_client(
         self,
@@ -235,18 +312,55 @@ class GeminiAIProvider(AIProvider):
         *,
         owner_tier: str,
     ) -> UploadedMediaHandle:
+        from app.core.queue import JobCancelledError
+
         dur_sec = 0.0
         try:
             dur_sec = float(probe_media(file_path).duration_sec or 0.0)
         except Exception:  # noqa: BLE001
             dur_sec = 0.0
 
-        uploaded = client.files.upload(file=str(file_path))
+        active_client = client
+        uploaded: Any = None
+        last_err: Exception | None = None
+        for attempt in range(3):
+            check_not_cancelled()
+            try:
+                uploaded = active_client.files.upload(file=str(file_path))
+                last_err = None
+                break
+            except Exception as exc:  # noqa: BLE001
+                if isinstance(exc, JobCancelledError):
+                    raise
+                last_err = exc
+                if not _is_transient_transport_err(exc) and "503" not in str(exc) and "timed out" not in str(exc).lower():
+                    raise
+                logger.warning(
+                    "Gemini file upload interrupted for %s (attempt %d/3): %s — rebuilding HTTP client and retrying.",
+                    file_path.name,
+                    attempt + 1,
+                    exc,
+                )
+                active_client = self._reset_client(owner_tier) or active_client
+                time.sleep(2.0 * (attempt + 1))
+
+        if uploaded is None and last_err is not None:
+            raise last_err
+
         name = getattr(uploaded, "name", None)
         if name:
             for _ in range(60):
                 check_not_cancelled()
-                meta = client.files.get(name=name)
+                try:
+                    meta = active_client.files.get(name=name)
+                except Exception as poll_exc:  # noqa: BLE001
+                    if isinstance(poll_exc, JobCancelledError):
+                        raise
+                    if _is_transient_transport_err(poll_exc):
+                        active_client = self._reset_client(owner_tier) or active_client
+                        time.sleep(1.5)
+                        continue
+                    raise
                 state = getattr(meta, "state", None)
                 state_str = str(state).upper() if state is not None else "ACTIVE"
                 if "ACTIVE" in state_str or "SUCCEEDED" in state_str:
@@ -441,6 +555,9 @@ class GeminiAIProvider(AIProvider):
                 note=f"Structured JSON ({json_schema.get('title', 'schema')}) [{tier_label}]"
                 + (" [empty output]" if not text else ""),
             )
+            api_health_tracker.record_api_success(
+                key_slot="gemini_api_key" if is_free_key else "gemini_paid_api_key"
+            )
             return out_str
 
         # --- STEP A: Always try Free Tier API key FIRST when configured & not in quota cooldown ($0!) ---
@@ -454,15 +571,31 @@ class GeminiAIProvider(AIProvider):
                 target_key_tier="free",
             )
             try:
-                try:
-                    free_interaction = _invoke_once(free_client, free_items, tier="standard", include_thinking=True)
-                except Exception as exc:  # noqa: BLE001
-                    err_s = str(exc).lower()
-                    if "thinking" in err_s or "generation_config" in err_s:
+                free_interaction: Any = None
+                for f_attempt in range(3):
+                    check_not_cancelled()
+                    try:
                         free_interaction = _invoke_once(
-                            free_client, free_items, tier="standard", include_thinking=False
+                            free_client, free_items, tier="standard", include_thinking=True
                         )
-                    else:
+                        break
+                    except Exception as exc:  # noqa: BLE001
+                        err_s = str(exc).lower()
+                        if "thinking" in err_s or "generation_config" in err_s:
+                            free_interaction = _invoke_once(
+                                free_client, free_items, tier="standard", include_thinking=False
+                            )
+                            break
+                        if _is_transient_transport_err(exc) and f_attempt + 1 < 3:
+                            logger.warning(
+                                "Gemini Free Tier connection dropped (model=%s, attempt=%d/3): %s — opening fresh HTTP client.",
+                                target_model,
+                                f_attempt + 1,
+                                exc,
+                            )
+                            free_client = self._reset_client("free") or free_client
+                            _sleep_cancellable(2.5 * (f_attempt + 1))
+                            continue
                         raise
                 return _record_and_return(free_interaction, used_tier="standard", is_free_key=True)
             except Exception as free_exc:  # noqa: BLE001
@@ -479,11 +612,17 @@ class GeminiAIProvider(AIProvider):
                             int(cd),
                         )
                     else:
+                        api_health_tracker.record_api_failure(
+                            free_exc, key_slot="gemini_api_key", model=target_model
+                        )
                         raise RuntimeError(
                             f"Free Tier quota reached for '{target_model}' and no Paid fallback key is configured. "
-                            f"Set GEMINI_PAID_API_KEY in `.env` for automatic Free -> Paid failover. Details: {free_exc}"
+                            f"Open API Keys in the app to add a Paid fallback key for automatic Free -> Paid failover. Details: {free_exc}"
                         ) from free_exc
                 elif paid_client_attr is None:
+                    api_health_tracker.record_api_failure(
+                        free_exc, key_slot="gemini_api_key", model=target_model
+                    )
                     raise
                 else:
                     logger.warning(
@@ -506,6 +645,7 @@ class GeminiAIProvider(AIProvider):
         )
         try:
             def _call_tier(tier: str, *, max_attempts: int) -> tuple[Any | None, Exception | None]:
+                nonlocal paid_client
                 from app.core.queue import JobCancelledError
 
                 tier_err: Exception | None = None
@@ -535,6 +675,9 @@ class GeminiAIProvider(AIProvider):
                             max_attempts,
                             tier_err,
                         )
+                        if _is_transient_transport_err(tier_err):
+                            # Rebuild fresh HTTP client so a dead keep-alive/HTTP2 socket is never reused
+                            paid_client = self._reset_client("paid") or paid_client
                         if _is_not_found_err(tier_err) or _is_zero_quota_err(tier_err):
                             break
                         if "free tier" in str(tier_err).lower() and ("per day" in str(tier_err).lower() or "rpd" in str(tier_err).lower()):
@@ -549,7 +692,7 @@ class GeminiAIProvider(AIProvider):
                             wait_s = (
                                 (5.0 * (2**attempt) + random.uniform(0.5, 2.0))
                                 if _is_capacity_spike(tier_err)
-                                else 3.0
+                                else (2.5 * (attempt + 1) if _is_transient_transport_err(tier_err) else 3.0)
                             )
                             _sleep_cancellable(wait_s)
                 return None, tier_err
@@ -573,6 +716,9 @@ class GeminiAIProvider(AIProvider):
                             model="gemini-3.8-flash",
                             media=media,
                         )
+                    api_health_tracker.record_api_failure(
+                        flex_err, key_slot="gemini_paid_api_key", model=target_model
+                    )
                     raise flex_err
                 else:
                     logger.info(
@@ -584,8 +730,14 @@ class GeminiAIProvider(AIProvider):
                     if interaction is not None:
                         used_tier = "standard"
                     elif std_err is not None:
+                        api_health_tracker.record_api_failure(
+                            std_err, key_slot="gemini_paid_api_key", model=target_model
+                        )
                         raise std_err from flex_err
                     elif flex_err is not None:
+                        api_health_tracker.record_api_failure(
+                            flex_err, key_slot="gemini_paid_api_key", model=target_model
+                        )
                         raise flex_err
             else:
                 interaction, std_err = _call_tier("standard", max_attempts=3)
@@ -603,6 +755,9 @@ class GeminiAIProvider(AIProvider):
                             model="gemini-3.8-flash",
                             media=media,
                         )
+                    api_health_tracker.record_api_failure(
+                        std_err, key_slot="gemini_paid_api_key", model=target_model
+                    )
                     raise std_err
 
             return _record_and_return(interaction, used_tier=used_tier, is_free_key=False)

@@ -172,6 +172,16 @@ async def start_creative_director(
             "key_terms": str(getattr(project, "key_terms", "") or "").strip(),
         }
 
+        # Resolve active Short's Cold-Viewer Clarity metadata from shorts_plan (if available)
+        cold_viewer_ctx_single: dict[str, Any] | None = None
+        with SessionLocal() as inner_db:
+            loaded_sp_s = storage.load_artifact_json(inner_db, project_id, "shorts_plan")
+            if loaded_sp_s and getattr(project, "active_short_id", None):
+                for _sh in (loaded_sp_s[1].get("shorts") or []):
+                    if _sh.get("short_id") == project.active_short_id:
+                        cold_viewer_ctx_single = _sh
+                        break
+
         comp = generate_composition(
             project_id=project_id,
             master_cut_version=master_cut_ver,
@@ -206,6 +216,7 @@ async def start_creative_director(
             brand_profile_id=brand_pid,
             color_palette_id=color_palette_id,
             project_brief=project_brief,
+            cold_viewer_context=cold_viewer_ctx_single,
         )
         record_skill_usage([ev.effect_id for ev in comp.events])
         from app.services.brand_profiles import record_rendered_video_effects
@@ -502,6 +513,16 @@ async def compose_and_render_selected_shorts(
             allow_paid_ai_b = bool(getattr(project, "allow_paid_ai_broll", False))
             brand_pid_b = getattr(project, "brand_profile_id", None)
 
+            # Resolve this Short's Cold-Viewer Clarity metadata from shorts_plan
+            cold_viewer_ctx_b: dict[str, Any] | None = None
+            with SessionLocal() as inner_db:
+                loaded_sp_b = storage.load_artifact_json(inner_db, project_id, "shorts_plan")
+                if loaded_sp_b:
+                    for _sh in (loaded_sp_b[1].get("shorts") or []):
+                        if _sh.get("short_id") == item.get("short_id"):
+                            cold_viewer_ctx_b = _sh
+                            break
+
             comp = generate_composition(
                 project_id=project_id,
                 master_cut_version=mc_ver,
@@ -540,6 +561,7 @@ async def compose_and_render_selected_shorts(
                 round_skill_counts=round_skill_counts,
                 round_broll_usage=round_broll_usage,
                 project_brief=project_brief_b,
+                cold_viewer_context=cold_viewer_ctx_b,
             )
             record_skill_usage([ev.effect_id for ev in comp.events])
             from app.services.brand_profiles import record_rendered_video_effects

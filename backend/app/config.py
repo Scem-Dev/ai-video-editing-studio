@@ -69,6 +69,7 @@ class Settings(BaseSettings):
     gemini_model_fast: str = "gemini-3.8-flash"
     gemini_model_image: str = "gemini-nano-banana-2.1"
     gemini_model_veo: str = "gemini-omni-1.2-flash"
+    gemini_model_tts: str = "gemini-3.8-flash-tts"
     gemini_model_script_director: str = "gemini-4-hydrogen"
     gemini_model_storyboard: str = "gemini-3.8-flash"
     gemini_model_creative_director: str = "gemini-3.8-flash"
@@ -78,6 +79,7 @@ class Settings(BaseSettings):
         "gemini_model_transcribe",
         "gemini_model_clip_intel",
         "gemini_model_fast",
+        "gemini_model_tts",
         "gemini_model_script_director",
         "gemini_model_storyboard",
         "gemini_model_creative_director",

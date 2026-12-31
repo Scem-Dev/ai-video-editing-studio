@@ -745,6 +745,7 @@ def composite_morph_companion_vector(
             "stop_motion_collage",
             "learned_style_card",
             "social_follow_pill",
+            "cold_viewer_context_banner",
         )
         or eid.startswith(("ae_", "ag_", "am_", "ec_", "ge_", "lb_", "vl_"))
     ):

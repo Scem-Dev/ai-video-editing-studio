@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from app.ai import AIProvider, get_ai_provider
@@ -253,6 +254,83 @@ def _extend_final_segment_to_sentence_end(
     return out
 
 
+_VAGUE_OPENING_RE = re.compile(
+    r"^\s*(?:so|and|but|then|this|that|they|it|here|there|actually|basically|meanwhile|"
+    r"if\s+it|what\s+action|no\s+water|there\s+are\s+no\s+tokens|know\s+where\s+my\s+spot|"
+    r"here\s+at\s+gate|as\s+soon\s+as\s+i\s+arrived|many\s+people\s+here)\b",
+    re.IGNORECASE,
+)
+
+
+def _audit_and_enrich_cold_viewer_clarity(
+    short: PlannedShortVideo,
+    trimmed_segs: list[ScriptSegment],
+    *,
+    est_dur: float,
+) -> dict[str, Any]:
+    """Deterministic Cold-Viewer Clarity safety net: guarantees no Short ships with unexplained cold pronouns."""
+    first_seg = trimmed_segs[0] if trimmed_segs else None
+    open_en = ""
+    if first_seg is not None:
+        open_en = (first_seg.english_translation or first_seg.text or "").strip()
+    if not open_en:
+        open_en = (short.opening_setup or short.hook_line or "").strip()
+
+    strategy = short.context_strategy
+    clarity = float(short.cold_viewer_clarity_score)
+    headline = (short.opening_context_headline or "").strip()
+    location = (short.opening_context_location or "").strip()
+    question = (short.opening_context_question or "").strip()
+    rationale = (short.context_strategy_rationale or "").strip()
+    missing = list(short.missing_context_facts or [])
+    anchor_prepended = bool(short.anchor_clip_prepended) or any(
+        "anchor" in (s.point_label or "").lower() for s in trimmed_segs[:1]
+    )
+
+    # Catch Shorts marked `native_clear` whose spoken opening actually starts with vague/unexplained references
+    looks_vague = bool(_VAGUE_OPENING_RE.search(open_en)) or len(missing) > 0
+    if strategy == "native_clear" and (looks_vague or clarity < 7.8):
+        strategy = "anchor_plus_banner" if anchor_prepended else "context_banner_only"
+        clarity = min(clarity, 6.8)
+        if not rationale:
+            rationale = (
+                "Opening audio relies on prior shoot context — pinned 0-5s Context Banner ensures "
+                "first-time viewers understand WHO/WHERE/WHAT instantly with zero added runtime."
+            )
+
+    # Guarantee crisp visual context headline whenever a non-native strategy is chosen
+    if strategy != "native_clear" and not headline:
+        raw_hl = (short.title or short.topic_summary or short.opening_setup or "").strip()
+        words = [w for w in raw_hl.split() if w][:9]
+        headline = " ".join(words)
+
+    if not rationale:
+        if strategy == "native_clear":
+            rationale = "Spoken opening establishes WHO/WHERE/WHAT within the first 6 seconds."
+        elif strategy == "anchor_clip_prepend":
+            rationale = "Prepended a 3-5s establishing line from earlier in the shoot so the audio is self-contained."
+        elif strategy == "anchor_plus_banner":
+            rationale = "Combined a 3-5s establishing anchor clip with a pinned 0-5s context banner for maximum clarity."
+        elif strategy == "voiceover_bridge_plus_banner":
+            rationale = (
+                "No establishing anchor line exists in raw clips — paired a 3s speaker-voice intro bridge "
+                "with a 0-5s opening context banner."
+            )
+        else:
+            rationale = "Pinned a 0-5s documentary context header so strangers grasp the story in 1 second with 0s added length."
+
+    return {
+        "cold_viewer_clarity_score": round(max(0.0, min(10.0, clarity)), 1),
+        "missing_context_facts": missing[:5],
+        "context_strategy": strategy,
+        "context_strategy_rationale": rationale,
+        "opening_context_location": location[:48],
+        "opening_context_headline": headline[:88],
+        "opening_context_question": question[:96],
+        "anchor_clip_prepended": anchor_prepended,
+    }
+
+
 def _clamp_shorts_plan(
     plan: ShortsPlanDocument,
     transcript: TranscriptDocument,
@@ -328,6 +406,18 @@ def _clamp_shorts_plan(
             arc_txt = short.story_arc_summary.strip() or (
                 f"Start: {setup_txt[:42]} → Middle: {mid_txt[:48]} → End: {payoff_txt[:42]}"
             )
+            # Strict Anti-Fragment Filter: drop ultra-thin (<18s), low-clarity (<5.0) fragments with no context bridge
+            raw_has_bridge = bool(
+                (short.opening_context_headline or "").strip()
+                or (short.opening_context_question or "").strip()
+                or short.anchor_clip_prepended
+                or (short.voiceover_bridge_script_spoken or "").strip()
+            )
+            if est_dur < 18.0 and float(short.cold_viewer_clarity_score) < 5.0 and not raw_has_bridge:
+                continue
+
+            clarity_updates = _audit_and_enrich_cold_viewer_clarity(short, trimmed_segs, est_dur=est_dur)
+
             cleaned_shorts.append(
                 short.model_copy(
                     update={
@@ -341,6 +431,7 @@ def _clamp_shorts_plan(
                         "story_arc_summary": arc_txt,
                         "estimated_duration_sec": round(max(0.5, est_dur), 2),
                         "segments": trimmed_segs,
+                        **clarity_updates,
                     }
                 )
             )
@@ -359,10 +450,24 @@ def _clamp_shorts_plan(
     unique_shorts.sort(
         key=lambda s: (
             tier_rank.get(s.duration_tier, 0),
-            -round(0.6 * s.completeness_score + 0.4 * s.retention_score, 2),
+            -round(
+                0.45 * s.completeness_score + 0.35 * s.retention_score + 0.20 * s.cold_viewer_clarity_score,
+                2,
+            ),
         )
     )
-    final_shorts = [s.model_copy(update={"short_id": f"short_{idx + 1:02d}"}) for idx, s in enumerate(unique_shorts)]
+    # Auto-assign clean series part labels when 3+ 1-min Shorts share the same shoot and lack explicit labels
+    one_min_count = sum(1 for s in unique_shorts if s.duration_tier == "1_min")
+    part_counter = 0
+    final_shorts: list[PlannedShortVideo] = []
+    for idx, s in enumerate(unique_shorts):
+        series_lbl = (s.series_label or "").strip()
+        if not series_lbl and one_min_count >= 3 and s.duration_tier == "1_min":
+            part_counter += 1
+            series_lbl = f"Part {part_counter}"
+        final_shorts.append(
+            s.model_copy(update={"short_id": f"short_{idx + 1:02d}", "series_label": series_lbl})
+        )
 
     return plan.model_copy(
         update={

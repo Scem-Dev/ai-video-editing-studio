@@ -7,6 +7,11 @@ from pydantic import BaseModel
 
 from app.ai.gemini_provider import get_free_tier_cooldown_snapshot
 from app.config import get_settings
+from app.core.api_key_manager import (
+    api_health_tracker,
+    save_and_verify_api_keys,
+    test_saved_api_keys,
+)
 from app.core.ffmpeg_utils import check_ffmpeg_health
 from app.core.hardware_profile import get_hardware_profile, run_hardware_auto_setup
 from app.core.local_llm_installer import compute_local_llm_install_plan, local_llm_installer
@@ -22,6 +27,19 @@ class AutoSetupRequest(BaseModel):
 
 class LocalLlmInstallRequest(BaseModel):
     allow_binary_install: bool = True
+
+
+class SaveApiKeysRequest(BaseModel):
+    gemini_api_key: str | None = None
+    gemini_paid_api_key: str | None = None
+    pexels_api_key: str | None = None
+    pixabay_api_key: str | None = None
+    ai_provider: str | None = None
+    clear_gemini_paid_api_key: bool = False
+    clear_pexels_api_key: bool = False
+    clear_pixabay_api_key: bool = False
+    verify: bool = True
+    save_if_unverified: bool = False
 
 
 @router.get("")
@@ -47,6 +65,7 @@ def get_health():
         "local_llm_enabled": settings.local_llm_enabled,
         "gemini_configured": bool(free_k or paid_k),
         "gemini_key_mode": key_mode,
+        "api_key_alert": api_health_tracker.snapshot().get("active_alert"),
         "free_tier_cooldowns": get_free_tier_cooldown_snapshot(),
         "storage_root": str(settings.storage_path),
         "effects_registry_dir": str(settings.effects_registry_path),
@@ -79,3 +98,39 @@ def post_local_llm_install(body: LocalLlmInstallRequest | None = None):
     """Automatically install Ollama (if missing) and pull the optimal quantized model for this PC's VRAM & disk."""
     allow_bin = body.allow_binary_install if body is not None else True
     return local_llm_installer.start_background_install(allow_binary_install=allow_bin)
+
+
+@router.get("/api-keys")
+def get_api_keys_status():
+    """Return masked API key status, `.env` state, and any active API failure notification."""
+    return api_health_tracker.snapshot()
+
+
+@router.post("/api-keys")
+def post_save_api_keys(body: SaveApiKeysRequest):
+    """Verify and atomically persist API keys into `.env` (effective immediately without restarting)."""
+    return save_and_verify_api_keys(
+        gemini_api_key=body.gemini_api_key,
+        gemini_paid_api_key=body.gemini_paid_api_key,
+        pexels_api_key=body.pexels_api_key,
+        pixabay_api_key=body.pixabay_api_key,
+        ai_provider=body.ai_provider,
+        clear_gemini_paid_api_key=body.clear_gemini_paid_api_key,
+        clear_pexels_api_key=body.clear_pexels_api_key,
+        clear_pixabay_api_key=body.clear_pixabay_api_key,
+        verify=body.verify,
+        save_if_unverified=body.save_if_unverified,
+    )
+
+
+@router.post("/api-keys/test")
+def post_test_api_keys():
+    """Run a zero-token live verification against the saved `.env` Gemini key(s)."""
+    return test_saved_api_keys()
+
+
+@router.post("/api-keys/dismiss-alert")
+def post_dismiss_api_key_alert():
+    """Dismiss the current API key notification banner until a new API error occurs."""
+    api_health_tracker.dismiss_alert()
+    return api_health_tracker.snapshot()

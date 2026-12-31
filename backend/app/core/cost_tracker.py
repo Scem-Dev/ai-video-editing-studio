@@ -72,6 +72,8 @@ _OFFICIAL_MODEL_RATES: list[ModelRateSpec] = [
     ModelRateSpec("2.5-flash-lite", 0.10, 0.40, cached_in_per_1m=0.01, audio_in_per_1m=0.30),
     ModelRateSpec("2.0-flash-lite", 0.075, 0.30),
     ModelRateSpec("flash-lite", 0.30, 2.50, cached_in_per_1m=0.03),
+    # Gemini 3.8 Flash TTS: $0.50/1M text input, $9.00/1M audio output (~25 tok/sec -> ~₹0.07 per 3s clip!)
+    ModelRateSpec("3.8-flash-tts", 0.50, 9.00, cached_in_per_1m=0.05),
     # Gemini 3.8 Flash & 3.6 Flash: $0.75 / $3.75 promotional Standard rate through Dec 31, 2026
     ModelRateSpec("3.8-flash", 0.75, 3.75, cached_in_per_1m=0.075),
     ModelRateSpec("3.7-flash", 0.75, 3.75, cached_in_per_1m=0.075),

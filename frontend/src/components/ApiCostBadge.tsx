@@ -10,7 +10,8 @@ interface ApiCostBadgeProps {
 }
 
 const STAGE_LABELS: Record<string, string> = {
-  transcribe: "Stage 2 · Transcription (Flash-Lite)",
+  transcribe: "Stage 2 · Transcription (Gemini 3.8 / Local GPU)",
+  voiceover_bridge_tts: "Stage 2 · 3s Intro Voiceover (Gemini 3.8 Flash TTS)",
   clip_intelligence: "Stage 2 · Clip Scene Intelligence",
   clip_intelligence_query: "Stage 2/4 · Deep Visual Lookup",
   script_director: "Stage 2 · Script Director",

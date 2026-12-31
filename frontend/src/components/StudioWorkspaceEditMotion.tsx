@@ -14,9 +14,10 @@ import {
   Laugh,
   ArrowRight,
   Download,
+  MapPin,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import type { CompositionEvent, CompositionResponse, Project } from "@/lib/schemas";
+import type { CompositionEvent, CompositionResponse, PlannedShort, Project } from "@/lib/schemas";
 import { Stage3ARollReview } from "./Stage3ARollReview";
 import { Stage4AStoryboard } from "./Stage4AStoryboard";
 import { Stage4BTimelineStudio } from "./Stage4BTimelineStudio";
@@ -41,6 +42,7 @@ export function StudioWorkspaceEditMotion({
 }: StudioWorkspaceEditMotionProps) {
   const [subView, setSubView] = useState<SubView>("timeline");
   const [compResp, setCompResp] = useState<CompositionResponse | null>(null);
+  const [activeShortMeta, setActiveShortMeta] = useState<PlannedShort | null>(null);
   const [swapTarget, setSwapTarget] = useState<CompositionEvent | null>(null);
 
   // ₹0 Pause Trim Slider state
@@ -62,7 +64,14 @@ export function StudioWorkspaceEditMotion({
     } catch {
       setCompResp(null);
     }
-  }, [project.id, project.active_master_cut_version]);
+    try {
+      const sp = await api.getShortsPlan(project.id);
+      const found = sp.plan.shorts.find((s) => s.short_id === project.active_short_id) || sp.plan.shorts[0] || null;
+      setActiveShortMeta(found);
+    } catch {
+      setActiveShortMeta(null);
+    }
+  }, [project.id, project.active_master_cut_version, project.active_short_id]);
 
   useEffect(() => {
     loadComposition();
@@ -220,6 +229,42 @@ export function StudioWorkspaceEditMotion({
           </button>
         </div>
       </div>
+
+      {/* Active Short Cold-Viewer Context Status Strip (when AI bridged context for cold viewers) */}
+      {activeShortMeta &&
+        activeShortMeta.context_strategy &&
+        activeShortMeta.context_strategy !== "native_clear" && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/35 bg-amber-950/20 px-3.5 py-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
+                <MapPin className="h-3 w-3" />
+                {activeShortMeta.context_strategy.replace(/_/g, " ").toUpperCase()}
+              </span>
+              {activeShortMeta.opening_context_location && (
+                <span className="font-mono text-[11px] font-semibold text-amber-200">
+                  {activeShortMeta.opening_context_location}
+                </span>
+              )}
+              {(activeShortMeta.opening_context_question || activeShortMeta.opening_context_headline) && (
+                <span className="truncate text-slate-200">
+                  &ldquo;{activeShortMeta.opening_context_question || activeShortMeta.opening_context_headline}&rdquo;
+                </span>
+              )}
+              {activeShortMeta.voiceover_bridge_source && activeShortMeta.voiceover_bridge_source !== "none" && (
+                <span className="rounded-full bg-fuchsia-500/20 px-2 py-0.5 text-[10px] font-semibold text-fuchsia-200">
+                  3s Voiceover Bridge Active ({activeShortMeta.voiceover_bridge_source.replace(/_/g, " ")})
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={onEditScript}
+              className="shrink-0 text-[11px] font-semibold text-amber-300 hover:text-amber-200 hover:underline"
+            >
+              Edit Context / Voiceover →
+            </button>
+          </div>
+        )}
 
       {davinciNotice && (
         <div className="rounded-xl border border-violet-500/40 bg-violet-950/35 px-4 py-2.5 text-xs text-violet-100">

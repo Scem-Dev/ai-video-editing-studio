@@ -10,6 +10,16 @@ from app.schemas.script import ScriptSegment
 
 DurationTier = Literal["1_min", "1_5_min", "2_min", "3_min"]
 
+ContextStrategy = Literal[
+    "native_clear",
+    "anchor_clip_prepend",
+    "context_banner_only",
+    "anchor_plus_banner",
+    "voiceover_bridge_plus_banner",
+]
+
+VoiceoverBridgeSource = Literal["none", "gemini_cloned_tts", "gemini_prebuilt_tts", "browser_mic"]
+
 
 class PlannedShortVideo(BaseModel):
     short_id: str
@@ -28,6 +38,20 @@ class PlannedShortVideo(BaseModel):
     retention_score: float = Field(default=8.5, ge=0.0, le=10.0)
     completeness_score: float = Field(default=9.0, ge=0.0, le=10.0)
     has_complete_arc: bool = True
+    # --- Blind First-Time Viewer Clarity & Autonomous Context-Bridging Strategy ---
+    cold_viewer_clarity_score: float = Field(default=8.5, ge=0.0, le=10.0)
+    missing_context_facts: list[str] = Field(default_factory=list)
+    context_strategy: ContextStrategy = "native_clear"
+    context_strategy_rationale: str = ""
+    opening_context_location: str = ""
+    opening_context_headline: str = ""
+    opening_context_question: str = ""
+    anchor_clip_prepended: bool = False
+    voiceover_bridge_script_spoken: str = ""
+    voiceover_bridge_script_en: str = ""
+    voiceover_bridge_audio_path: str | None = None
+    voiceover_bridge_source: VoiceoverBridgeSource = "none"
+    series_label: str = ""
     segments: list[ScriptSegment] = Field(min_length=1)
 
 

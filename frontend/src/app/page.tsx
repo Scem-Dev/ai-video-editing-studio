@@ -6,6 +6,7 @@ import { Clapperboard, Plus, Trash2, Activity, ArrowRight, FolderOpen, Film, Lau
 import { api } from "@/lib/api";
 import type { AudioEnhancePreset, BrandProfile, HealthStatus, Project } from "@/lib/schemas";
 import { ApiCostBadge } from "@/components/ApiCostBadge";
+import { ApiKeyHeaderButton } from "@/components/ApiKeyManager";
 import { HardwareCreativeEnginePanel } from "@/components/HardwareCreativeEnginePanel";
 
 export default function HomePage() {
@@ -42,6 +43,11 @@ export default function HomePage() {
 
   useEffect(() => {
     load();
+    const onKeysChanged = () => {
+      load();
+    };
+    window.addEventListener("agy:api-keys-changed", onKeysChanged);
+    return () => window.removeEventListener("agy:api-keys-changed", onKeysChanged);
   }, [load]);
 
   function handleSelectBrand(nextId: string) {
@@ -120,7 +126,7 @@ export default function HomePage() {
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-white">AI Video Editing Studio</h1>
             <p className="text-xs text-slate-400">
-              Gemini Flex (50% off) · 3-Folder Self-Contained Vault · 15-Video Graphic Rotation · Stage-Mic Broadcast Audio
+              Gemini 3.8+ Free→Paid Failover · Cold-Viewer Clarity &amp; Cloned Tamil TTS · Hybrid Local GPU · Broadcast Audio
             </p>
           </div>
         </div>
@@ -165,6 +171,7 @@ export default function HomePage() {
           >
             Clean Leftover C: Cache
           </button>
+          <ApiKeyHeaderButton />
           <ApiCostBadge />
           <div
             className="flex items-center gap-2 rounded-full border border-slate-800 bg-slate-900/80 px-3.5 py-1.5 text-xs"

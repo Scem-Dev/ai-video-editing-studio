@@ -714,6 +714,7 @@ def generate_composition(
     round_skill_counts: dict[str, int] | None = None,
     round_broll_usage: dict[str, int] | None = None,
     project_brief: dict[str, str] | None = None,
+    cold_viewer_context: dict[str, Any] | None = None,
     provider: AIProvider | None = None,
     max_registry_retries: int = 3,
 ) -> CompositionDocument:
@@ -2274,6 +2275,53 @@ def generate_composition(
                             justification="Signature Eclipse Red Eclipse solar corona closing beat.",
                         )
                     )
+
+                # --- Cold-Viewer Story Context Header (0.0s - 5.2s, zero added runtime) ---
+                # Auto-injected whenever the Short's AI-selected strategy uses a visual context banner
+                # so first-time viewers understand WHO/WHERE/WHAT within 1 second without swiping away!
+                if cold_viewer_context and registry.get("cold_viewer_context_banner") and duration >= 2.5:
+                    cv_strategy = str(cold_viewer_context.get("context_strategy") or "native_clear").strip()
+                    cv_loc = str(cold_viewer_context.get("opening_context_location") or "").strip()
+                    cv_hl = str(cold_viewer_context.get("opening_context_headline") or "").strip()
+                    cv_q = str(cold_viewer_context.get("opening_context_question") or "").strip()
+                    cv_series = str(cold_viewer_context.get("series_label") or "").strip()
+                    needs_banner = (
+                        cv_strategy in ("context_banner_only", "anchor_plus_banner", "voiceover_bridge_plus_banner")
+                        and bool(cv_hl or cv_q or cv_loc)
+                    )
+                    if needs_banner and not any(e.effect_id == "cold_viewer_context_banner" for e in bound_events):
+                        banner_end = round(min(5.2, max(2.8, duration * 0.24)), 3)
+                        # Push/trim any competing non-caption motion graphic during 0.0..banner_end so zero overlap!
+                        deconflicted: list[CompositionEvent] = []
+                        for ev_c in bound_events:
+                            if ev_c.track in ("motion_graphics", "3d_objects") and ev_c.start_sec < banner_end - 0.15:
+                                if ev_c.end_sec <= banner_end + 0.6:
+                                    continue
+                                ev_c = ev_c.model_copy(update={"start_sec": round(banner_end + 0.15, 3)})
+                            deconflicted.append(ev_c)
+                        bound_events = deconflicted
+                        bound_events.insert(
+                            0,
+                            CompositionEvent(
+                                event_id="evt_cold_viewer_context_banner",
+                                effect_id="cold_viewer_context_banner",
+                                track="motion_graphics",
+                                start_sec=0.0,
+                                end_sec=banner_end,
+                                position=EventPosition(anchor="top_band", x_norm=0.5, y_norm=0.11),
+                                parameters={
+                                    "location_tag": cv_loc,
+                                    "headline": cv_hl,
+                                    "question": cv_q,
+                                    "series_label": cv_series,
+                                    "accent_color": studio_palette.accent_hex if studio_palette else "#f59e0b",
+                                },
+                                justification=(
+                                    f"Cold-Viewer Clarity Header ({cv_strategy}): instant WHO/WHERE/WHAT context "
+                                    "in 0.0s-5.2s with zero added duration."
+                                ),
+                            ),
+                        )
 
                 # Keep fullscreen B-roll clips crisp & uncluttered (no bulky text cards stacked over B-roll!)
                 fs_broll_spans = [

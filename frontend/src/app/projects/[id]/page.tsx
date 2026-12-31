@@ -21,6 +21,7 @@ import {
 import { api } from "@/lib/api";
 import type { Project, StitchedShortStatus } from "@/lib/schemas";
 import { ApiCostBadge } from "@/components/ApiCostBadge";
+import { ApiKeyHeaderButton } from "@/components/ApiKeyManager";
 import { MultiShortSwitcherBar } from "@/components/MultiShortSwitcherBar";
 import { StorageLocationBanner } from "@/components/StorageLocationBanner";
 import { StudioSetupFoldersPanel } from "@/components/StudioSetupFoldersPanel";
@@ -242,6 +243,9 @@ export default function ProjectStudioPage() {
               </span>
             )}
           </button>
+
+          {/* API Key Setup / Live Error Indicator */}
+          <ApiKeyHeaderButton />
 
           {/* Live Flex + GST API Cost Pill */}
           <ApiCostBadge projectId={project.id} refreshTrigger={costTick} />

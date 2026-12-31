@@ -345,6 +345,71 @@ export const AutoForgeTrendResponseSchema = z.object({
 });
 export type AutoForgeTrendResponse = z.infer<typeof AutoForgeTrendResponseSchema>;
 
+export const ApiKeyAlertSchema = z.object({
+  id: z.string(),
+  severity: z.enum(["error", "warning", "info"]).default("error"),
+  code: z.string(),
+  title: z.string(),
+  message: z.string(),
+  key_slot: z.string().default("gemini_api_key"),
+  model: z.string().nullable().optional(),
+  timestamp: z.string().optional(),
+  dismissed: z.boolean().default(false),
+});
+export type ApiKeyAlert = z.infer<typeof ApiKeyAlertSchema>;
+
+export const ApiKeySlotSchema = z.object({
+  configured: z.boolean().default(false),
+  masked: z.string().nullable().optional(),
+});
+
+export const ApiKeyStatusSchema = z.object({
+  status: z.enum(["ok", "configured", "missing", "error", "quota_warning"]).default("missing"),
+  ai_provider: z.string().default("gemini"),
+  env_file_exists: z.boolean().default(false),
+  env_file_name: z.string().default(".env"),
+  gemini_configured: z.boolean().default(false),
+  gemini_key_mode: z.enum(["free_plus_paid", "single_key", "unconfigured"]).default("unconfigured"),
+  keys: z.object({
+    gemini_api_key: ApiKeySlotSchema,
+    gemini_paid_api_key: ApiKeySlotSchema,
+    pexels_api_key: ApiKeySlotSchema,
+    pixabay_api_key: ApiKeySlotSchema,
+  }),
+  last_verified_ok: z.boolean().nullable().optional(),
+  last_verified_at: z.string().nullable().optional(),
+  last_success_at: z.string().nullable().optional(),
+  last_error_at: z.string().nullable().optional(),
+  active_alert: ApiKeyAlertSchema.nullable().optional(),
+});
+export type ApiKeyStatus = z.infer<typeof ApiKeyStatusSchema>;
+
+export const ApiKeyVerifyResultSchema = z.object({
+  ok: z.boolean(),
+  code: z.string(),
+  title: z.string().optional(),
+  message: z.string(),
+  sample_model: z.string().nullable().optional(),
+  detail: z.string().optional(),
+});
+
+export const SaveApiKeysResponseSchema = z.object({
+  saved: z.boolean(),
+  verified: z.boolean().nullable().optional(),
+  message: z.string(),
+  verification_results: z.record(ApiKeyVerifyResultSchema).default({}),
+  status: ApiKeyStatusSchema,
+});
+export type SaveApiKeysResponse = z.infer<typeof SaveApiKeysResponseSchema>;
+
+export const TestApiKeysResponseSchema = z.object({
+  ok: z.boolean(),
+  message: z.string(),
+  results: z.record(ApiKeyVerifyResultSchema).default({}),
+  status: ApiKeyStatusSchema,
+});
+export type TestApiKeysResponse = z.infer<typeof TestApiKeysResponseSchema>;
+
 export const HealthSchema = z.object({
   status: z.string(),
   ffmpeg: z.object({
@@ -361,6 +426,7 @@ export const HealthSchema = z.object({
   local_llm_enabled: z.boolean().optional(),
   gemini_configured: z.boolean(),
   gemini_key_mode: z.enum(["free_plus_paid", "single_key", "unconfigured"]).optional(),
+  api_key_alert: ApiKeyAlertSchema.nullable().optional(),
   free_tier_cooldowns: z.record(z.number()).optional(),
 });
 
@@ -462,8 +528,65 @@ export const PlannedShortSchema = z.object({
   retention_score: z.number().default(8.5),
   completeness_score: z.number().default(9.0),
   has_complete_arc: z.boolean().default(true),
+  // Cold-Viewer Clarity & Autonomous Context-Bridging Strategy
+  cold_viewer_clarity_score: z.number().default(8.5),
+  missing_context_facts: z.array(z.string()).default([]),
+  context_strategy: z
+    .enum([
+      "native_clear",
+      "anchor_clip_prepend",
+      "context_banner_only",
+      "anchor_plus_banner",
+      "voiceover_bridge_plus_banner",
+    ])
+    .default("native_clear"),
+  context_strategy_rationale: z.string().default(""),
+  opening_context_location: z.string().default(""),
+  opening_context_headline: z.string().default(""),
+  opening_context_question: z.string().default(""),
+  anchor_clip_prepended: z.boolean().default(false),
+  voiceover_bridge_script_spoken: z.string().default(""),
+  voiceover_bridge_script_en: z.string().default(""),
+  voiceover_bridge_audio_path: z.string().nullable().optional(),
+  voiceover_bridge_source: z
+    .enum(["none", "gemini_cloned_tts", "gemini_prebuilt_tts", "browser_mic"])
+    .default("none"),
+  series_label: z.string().default(""),
   segments: z.array(ScriptSegmentSchema),
 });
+
+export const VoiceProfileSchema = z.object({
+  profile_id: z.string(),
+  display_name: z.string(),
+  language_code: z.string().default("ta-IN"),
+  model: z.string().default("gemini-3.8-flash-tts"),
+  gemini_voice_id: z.string(),
+  stored_remotely: z.boolean().default(true),
+  source_project_id: z.string().nullable().optional(),
+  created_at: z.string().optional(),
+});
+export type VoiceProfile = z.infer<typeof VoiceProfileSchema>;
+
+export const VoiceProfilesResponseSchema = z.object({
+  detected_language_code: z.string().default("ta-IN"),
+  tts_model: z.string().default("gemini-3.8-flash-tts"),
+  estimated_cost_per_3s_inr: z.number().default(0.07),
+  consent_phrases: z.record(z.string()).default({}),
+  profiles: z.array(VoiceProfileSchema).default([]),
+});
+export type VoiceProfilesResponse = z.infer<typeof VoiceProfilesResponseSchema>;
+
+export const VoiceoverBridgeResultSchema = z.object({
+  shorts_plan_version: z.number(),
+  short_id: z.string(),
+  audio_url: z.string().nullable().optional(),
+  duration_sec: z.number(),
+  source: z.string(),
+  voice_label: z.string().optional(),
+  model: z.string().optional(),
+  language_code: z.string().optional(),
+});
+export type VoiceoverBridgeResult = z.infer<typeof VoiceoverBridgeResultSchema>;
 
 export const ShortsPlanSchema = z.object({
   schema_version: z.string().default("1.0"),

@@ -29,7 +29,10 @@ import type {
   ShortsPlan,
   StitchedShortStatus,
   TakeOption,
+  VoiceProfilesResponse,
 } from "@/lib/schemas";
+import { ClonedVoiceSetupBar, type StrategyFilter } from "./ClonedVoiceSetupBar";
+import { ColdViewerContextCard } from "./ColdViewerContextCard";
 import { JobProgressBar } from "./JobProgressBar";
 import { StageAIPromptBox } from "./StageAIPromptBox";
 
@@ -47,10 +50,12 @@ export function Stage2ScriptApproval({ project, onRefresh, onStitched }: Stage2S
   const [txtFileCount, setTxtFileCount] = useState<number>(0);
   const [proposal, setProposal] = useState<ScriptProposal | null>(null);
   const [shortsPlan, setShortsPlan] = useState<ShortsPlan | null>(null);
+  const [voiceInfo, setVoiceInfo] = useState<VoiceProfilesResponse | null>(null);
   const [stitchedShorts, setStitchedShorts] = useState<StitchedShortStatus[]>([]);
   const [selectedShortIds, setSelectedShortIds] = useState<Record<string, boolean>>({});
   const [expandedShortId, setExpandedShortId] = useState<string | null>(null);
   const [tierFilter, setTierFilter] = useState<"all" | "1_min" | "1_5_min" | "2_min" | "3_min">("all");
+  const [strategyFilter, setStrategyFilter] = useState<StrategyFilter>("all");
   const [numShorts, setNumShorts] = useState<number>(0); // 0 = Auto (Max 1m + 2m + 3m stories)
   const [maxShortSec, setMaxShortSec] = useState<number>(0); // 0 = All Tiers Together (Max 1m + 2m + 3m)
   const [segments, setSegments] = useState<ScriptSegment[]>([]);
@@ -137,9 +142,19 @@ export function Stage2ScriptApproval({ project, onRefresh, onStitched }: Stage2S
     }
   }
 
+  const loadVoiceProfiles = useCallback(async () => {
+    try {
+      const vp = await api.getVoiceProfiles(project.id);
+      setVoiceInfo(vp);
+    } catch {
+      // non-blocking
+    }
+  }, [project.id]);
+
   useEffect(() => {
     loadExisting();
-  }, [loadExisting]);
+    loadVoiceProfiles();
+  }, [loadExisting, loadVoiceProfiles]);
 
   const activeAsset = rawVideos.find((v) => v.id === previewAssetId) || rawVideos[0] || null;
   const activeVideoSrc = mediaUrl(
@@ -527,6 +542,16 @@ export function Stage2ScriptApproval({ project, onRefresh, onStitched }: Stage2S
                 </div>
               </div>
 
+              {/* Global Cold-Viewer Clarity Summary & 1-Time Speaker Voice Cloning Bar */}
+              <ClonedVoiceSetupBar
+                projectId={project.id}
+                shorts={shortsPlan.shorts}
+                voiceInfo={voiceInfo}
+                strategyFilter={strategyFilter}
+                onStrategyFilterChange={setStrategyFilter}
+                onVoiceProfilesUpdated={loadVoiceProfiles}
+              />
+
               {/* Duration Tier Filter Pills (All / 1 Min / 2 Min / 3 Min) */}
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 {(
@@ -573,6 +598,13 @@ export function Stage2ScriptApproval({ project, onRefresh, onStitched }: Stage2S
               <div className="grid gap-4 md:grid-cols-2">
                 {shortsPlan.shorts
                   .filter((sh) => tierFilter === "all" || sh.duration_tier === tierFilter)
+                  .filter((sh) => {
+                    if (strategyFilter === "all") return true;
+                    const stg = sh.context_strategy || "native_clear";
+                    if (strategyFilter === "needs_bridge") return stg === "voiceover_bridge_plus_banner";
+                    if (strategyFilter === "bridged") return stg !== "native_clear";
+                    return stg === "native_clear";
+                  })
                   .map((sh, sIdx) => {
                   const st = stitchedShorts.find((x) => x.short_id === sh.short_id);
                   const isStitched = Boolean(st?.master_cut_version);
@@ -681,6 +713,15 @@ export function Stage2ScriptApproval({ project, onRefresh, onStitched }: Stage2S
                             </div>
                           )}
                         </div>
+
+                        {/* Cold-Viewer Clarity Audit, AI Context Strategy & 3s Speaker-Voice Intro Bridge */}
+                        <ColdViewerContextCard
+                          projectId={project.id}
+                          short={sh}
+                          voiceInfo={voiceInfo}
+                          onUpdated={loadExisting}
+                          onVoiceProfilesUpdated={loadVoiceProfiles}
+                        />
 
                         {/* Inline Stitched Video Player (once batch-stitched!) */}
                         {stitchedVideoUrl && (

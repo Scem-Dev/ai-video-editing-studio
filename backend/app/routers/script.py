@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -134,6 +134,7 @@ def _execute_single_stitch(
     short_id: str | None = None,
     short_title: str | None = None,
     set_active: bool = True,
+    voiceover_bridge: dict | None = None,
 ) -> dict:
     edl = build_master_cut_edl(
         approved_doc,
@@ -152,9 +153,6 @@ def _execute_single_stitch(
 
     with SessionLocal() as inner_db:
         edl_rec = storage.save_versioned_artifact(inner_db, project_id, "master_cut", edl)
-        stitched_t_rec = storage.save_versioned_artifact(
-            inner_db, project_id, "stitched_transcript", stitched_transcript
-        )
         a_roll_ver = edl_rec.version
         edl_rec_id = edl_rec.id
 
@@ -174,12 +172,79 @@ def _execute_single_stitch(
         audio_enhance_preset=audio_preset,
     )
 
+    # Optional 3-Second Cold-Viewer Intro Voiceover Bridge (Gemini 3.8 Flash TTS cloned voice or browser mic!)
+    bridge_added_sec = 0.0
+    if isinstance(voiceover_bridge, dict):
+        from app.services.voice_bridge_service import (
+            prepend_voiceover_bridge_to_aroll,
+            resolve_bcp47_language,
+            synthesize_voiceover_bridge,
+        )
+
+        raw_ap = str(voiceover_bridge.get("audio_path") or "").strip()
+        bridge_wav = Path(raw_ap) if raw_ap else None
+        script_spoken = str(voiceover_bridge.get("script_spoken") or "").strip()
+        script_en = str(voiceover_bridge.get("script_en") or "").strip()
+        ctx_strategy = str(voiceover_bridge.get("context_strategy") or "").strip()
+
+        # Hands-free auto-synthesis when AI picked `voiceover_bridge_plus_banner` and audio wasn't pre-recorded
+        if (bridge_wav is None or not bridge_wav.is_file()) and ctx_strategy == "voiceover_bridge_plus_banner" and script_spoken:
+            try:
+                on_progress(0.90, "Generating 3s speaker-voice intro bridge (Gemini 3.8 Flash TTS)...")
+                auto_wav = storage.proxies_dir(project_id) / "voiceover_bridges" / f"{short_id or f'v{a_roll_ver}'}_auto_tts.wav"
+                det_lang = (
+                    transcript_doc.clips[0].language
+                    if (transcript_doc and transcript_doc.clips)
+                    else "en"
+                )
+                tts_res = synthesize_voiceover_bridge(
+                    script_text=script_spoken,
+                    output_wav=auto_wav,
+                    language_code=resolve_bcp47_language(det_lang, text_hint=script_spoken),
+                    project_id=project_id,
+                )
+                bridge_wav = Path(tts_res["audio_path"])
+            except Exception:  # noqa: BLE001
+                bridge_wav = None
+
+        if bridge_wav is not None and bridge_wav.is_file():
+            try:
+                on_progress(0.93, "Stitching 3s voiceover context intro onto A-roll...")
+                vis_src = next((p for p in asset_paths.values() if p.is_file()), None)
+                _, stitched_transcript, bridge_added_sec = prepend_voiceover_bridge_to_aroll(
+                    a_roll_mp4=a_roll_file,
+                    stitched_transcript=stitched_transcript,
+                    bridge_wav_path=bridge_wav,
+                    bridge_script_spoken=script_spoken,
+                    bridge_script_en=script_en,
+                    visual_source_mp4=vis_src,
+                )
+                # Refresh browser preview proxy so the 3s intro is audible in preview immediately
+                if a_roll_proxy.is_file():
+                    from app.services.ingestion import generate_video_proxy
+
+                    try:
+                        generate_video_proxy(a_roll_file, a_roll_proxy)
+                    except Exception:  # noqa: BLE001
+                        pass
+                if bridge_added_sec > 0.0:
+                    render_stats["duration_sec"] = round(float(render_stats.get("duration_sec") or 0.0) + bridge_added_sec, 3)
+                    render_stats["voiceover_bridge_sec"] = bridge_added_sec
+            except Exception:  # noqa: BLE001
+                bridge_added_sec = 0.0
+
+    with SessionLocal() as inner_db:
+        stitched_t_rec = storage.save_versioned_artifact(
+            inner_db, project_id, "stitched_transcript", stitched_transcript
+        )
+
     meta_payload = {
         **render_stats,
         "short_id": short_id,
         "short_title": short_title,
         "approved_script_version": approved_ver,
         "stitch_resolution": f"{resolution.width}x{resolution.height}",
+        "voiceover_bridge_sec": bridge_added_sec,
     }
 
     with SessionLocal() as inner_db:
@@ -812,6 +877,12 @@ async def approve_and_stitch_all_shorts(
                 short_title=sh.title,
                 # Activate the first stitched Short as default active Short
                 set_active=(idx == 0),
+                voiceover_bridge={
+                    "audio_path": sh.voiceover_bridge_audio_path,
+                    "script_spoken": sh.voiceover_bridge_script_spoken,
+                    "script_en": sh.voiceover_bridge_script_en,
+                    "context_strategy": sh.context_strategy,
+                },
             )
             stitched_results.append(res)
 
@@ -1270,3 +1341,276 @@ async def restitch_active_short_locally(
         raw_videos=list(raw_videos),
         short_id=getattr(project, "active_short_id", None),
     )
+
+
+# ---------------------------------------------------------------------------
+# Speaker Voice Cloning (Gemini 3.8 Flash TTS) & 3-Second Intro Voiceover Bridge
+# ---------------------------------------------------------------------------
+
+
+class GenerateVoiceoverBridgeRequest(BaseModel):
+    script_spoken: str | None = None
+    script_en: str | None = None
+    language_code: str | None = None
+    voice_profile_id: str | None = None
+    prebuilt_voice_name: str = "Charon"
+
+
+@router.get("/voice-profiles")
+def get_project_voice_profiles(project_id: str, db: Session = Depends(get_db)):
+    """List saved cloned creator voice profiles + consent phrases + detected project language."""
+    project = db.get(Project, project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    from app.services.voice_bridge_service import (
+        CONSENT_PHRASES,
+        list_voice_profiles,
+        resolve_bcp47_language,
+    )
+
+    storage = StorageManager()
+    detected_lang = "ta-IN"
+    loaded_tr = storage.load_artifact_json(db, project_id, "transcript")
+    if loaded_tr:
+        clips = loaded_tr[1].get("clips") or []
+        if clips:
+            c0 = clips[0]
+            detected_lang = resolve_bcp47_language(
+                c0.get("language"),
+                text_hint=" ".join(str(w.get("text", "")) for w in (c0.get("words") or [])[:40]),
+            )
+
+    return {
+        "detected_language_code": detected_lang,
+        "tts_model": "gemini-3.8-flash-tts",
+        "estimated_cost_per_3s_inr": 0.07,
+        "consent_phrases": CONSENT_PHRASES,
+        "profiles": list_voice_profiles(),
+    }
+
+
+@router.post("/voice-profiles/register")
+async def register_project_cloned_voice(
+    project_id: str,
+    consent_audio: UploadFile = File(...),
+    display_name: str = Form("My Creator Voice"),
+    language_code: str = Form("ta-IN"),
+    db: Session = Depends(get_db),
+):
+    """Auto-extract 18s speaker voice sample from raw clips + register permanent Gemini 3.8 Flash TTS cloned voice."""
+    project = db.get(Project, project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    storage = StorageManager()
+    loaded_tr = storage.load_artifact_json(db, project_id, "transcript")
+    if not loaded_tr:
+        raise HTTPException(status_code=400, detail="Transcribe your videos first so we can extract a clean voice sample.")
+    tr_doc = TranscriptDocument.model_validate(loaded_tr[1])
+
+    raw_videos = list(
+        db.scalars(select(MediaAsset).where(MediaAsset.project_id == project_id, MediaAsset.role == "raw_video")).all()
+    )
+    asset_paths = {a.id: _resolve_video_source_path(a) for a in raw_videos}
+
+    from app.services.voice_bridge_service import (
+        extract_speaker_voice_sample,
+        register_cloned_voice,
+    )
+
+    tmp_dir = storage.proxies_dir(project_id) / "voice_clone"
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    sample_wav = tmp_dir / "speaker_sample_24k.wav"
+    consent_raw = tmp_dir / f"consent_upload_{Path(consent_audio.filename or 'consent.webm').name}"
+
+    try:
+        consent_raw.write_bytes(await consent_audio.read())
+        _, det_lang = extract_speaker_voice_sample(tr_doc, asset_paths, sample_wav)
+        eff_lang = (language_code or "").strip() or det_lang
+        profile = register_cloned_voice(
+            display_name=display_name,
+            source_sample_wav=sample_wav,
+            consent_audio_path=consent_raw,
+            language_code=eff_lang,
+            source_project_id=project_id,
+        )
+        return {"profile": profile}
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    finally:
+        consent_raw.unlink(missing_ok=True)
+
+
+@router.post("/shorts-plan/{short_id}/voiceover-bridge/generate")
+def generate_short_voiceover_bridge(
+    project_id: str,
+    short_id: str,
+    body: GenerateVoiceoverBridgeRequest,
+    db: Session = Depends(get_db),
+):
+    """Generate a 3s Tamil/multilingual intro voiceover via Gemini 3.8 Flash TTS (~₹0.07) & attach to Short."""
+    project = db.get(Project, project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    storage = StorageManager()
+    loaded_plan = storage.load_artifact_json(db, project_id, "shorts_plan")
+    if not loaded_plan:
+        raise HTTPException(status_code=404, detail="No Multi-Short plan found")
+    plan_rec, plan_data = loaded_plan
+    plan = ShortsPlanDocument.model_validate(plan_data)
+
+    target = next((s for s in plan.shorts if s.short_id == short_id), None)
+    if not target:
+        raise HTTPException(status_code=404, detail=f"Short '{short_id}' not found")
+
+    script_spoken = (body.script_spoken or target.voiceover_bridge_script_spoken or target.opening_context_headline or target.title).strip()
+    script_en = (body.script_en or target.voiceover_bridge_script_en or target.opening_context_headline or script_spoken).strip()
+    if not script_spoken:
+        raise HTTPException(status_code=400, detail="Enter a short 1-sentence intro script first.")
+
+    from app.services.voice_bridge_service import resolve_bcp47_language, synthesize_voiceover_bridge
+
+    det_lang = body.language_code or ""
+    if not det_lang:
+        loaded_tr = storage.load_artifact_json(db, project_id, "transcript")
+        raw_l = loaded_tr[1]["clips"][0].get("language") if (loaded_tr and loaded_tr[1].get("clips")) else ""
+        det_lang = resolve_bcp47_language(raw_l, text_hint=script_spoken)
+
+    out_wav = storage.proxies_dir(project_id) / "voiceover_bridges" / f"{short_id}_tts_v{plan_rec.version + 1}.wav"
+    try:
+        res = synthesize_voiceover_bridge(
+            script_text=script_spoken,
+            output_wav=out_wav,
+            language_code=det_lang,
+            voice_profile_id=body.voice_profile_id,
+            prebuilt_voice_name=body.prebuilt_voice_name,
+            project_id=project_id,
+        )
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    updated_shorts = [
+        s.model_copy(
+            update={
+                "voiceover_bridge_script_spoken": script_spoken,
+                "voiceover_bridge_script_en": script_en,
+                "voiceover_bridge_audio_path": res["audio_path"],
+                "voiceover_bridge_source": res["source"],
+                "context_strategy": "voiceover_bridge_plus_banner",
+            }
+        )
+        if s.short_id == short_id
+        else s
+        for s in plan.shorts
+    ]
+    new_plan = plan.model_copy(update={"shorts": updated_shorts})
+    new_rec = storage.save_versioned_artifact(db, project_id, "shorts_plan", new_plan, parent_version=plan_rec.version)
+
+    return {
+        "shorts_plan_version": new_rec.version,
+        "short_id": short_id,
+        "audio_url": storage.to_media_url(out_wav),
+        "duration_sec": res["duration_sec"],
+        "source": res["source"],
+        "voice_label": res["voice_label"],
+        "model": res["model"],
+        "language_code": res["language_code"],
+    }
+
+
+@router.post("/shorts-plan/{short_id}/voiceover-bridge/upload")
+async def upload_short_voiceover_bridge(
+    project_id: str,
+    short_id: str,
+    audio: UploadFile = File(...),
+    script_spoken: str = Form(""),
+    script_en: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    """Upload a 3-second browser-recorded mic intro, normalize to -14 LUFS WAV, and attach to Short."""
+    project = db.get(Project, project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    storage = StorageManager()
+    loaded_plan = storage.load_artifact_json(db, project_id, "shorts_plan")
+    if not loaded_plan:
+        raise HTTPException(status_code=404, detail="No Multi-Short plan found")
+    plan_rec, plan_data = loaded_plan
+    plan = ShortsPlanDocument.model_validate(plan_data)
+
+    target = next((s for s in plan.shorts if s.short_id == short_id), None)
+    if not target:
+        raise HTTPException(status_code=404, detail=f"Short '{short_id}' not found")
+
+    from app.services.voice_bridge_service import normalize_uploaded_mic_bridge
+
+    bridges_dir = storage.proxies_dir(project_id) / "voiceover_bridges"
+    bridges_dir.mkdir(parents=True, exist_ok=True)
+    raw_in = bridges_dir / f".raw_mic_{short_id}_{Path(audio.filename or 'mic.webm').name}"
+    out_wav = bridges_dir / f"{short_id}_mic_v{plan_rec.version + 1}.wav"
+
+    try:
+        raw_in.write_bytes(await audio.read())
+        _, dur_sec = normalize_uploaded_mic_bridge(raw_in, out_wav)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail=f"Could not process recorded mic audio: {exc}") from exc
+    finally:
+        raw_in.unlink(missing_ok=True)
+
+    eff_spoken = script_spoken.strip() or target.voiceover_bridge_script_spoken or target.opening_context_headline
+    eff_en = script_en.strip() or target.voiceover_bridge_script_en or eff_spoken
+
+    updated_shorts = [
+        s.model_copy(
+            update={
+                "voiceover_bridge_script_spoken": eff_spoken,
+                "voiceover_bridge_script_en": eff_en,
+                "voiceover_bridge_audio_path": str(out_wav),
+                "voiceover_bridge_source": "browser_mic",
+                "context_strategy": "voiceover_bridge_plus_banner",
+            }
+        )
+        if s.short_id == short_id
+        else s
+        for s in plan.shorts
+    ]
+    new_plan = plan.model_copy(update={"shorts": updated_shorts})
+    new_rec = storage.save_versioned_artifact(db, project_id, "shorts_plan", new_plan, parent_version=plan_rec.version)
+
+    return {
+        "shorts_plan_version": new_rec.version,
+        "short_id": short_id,
+        "audio_url": storage.to_media_url(out_wav),
+        "duration_sec": dur_sec,
+        "source": "browser_mic",
+    }
+
+
+@router.delete("/shorts-plan/{short_id}/voiceover-bridge")
+def delete_short_voiceover_bridge(project_id: str, short_id: str, db: Session = Depends(get_db)):
+    """Remove an attached 3-second voiceover bridge from a Short."""
+    storage = StorageManager()
+    loaded_plan = storage.load_artifact_json(db, project_id, "shorts_plan")
+    if not loaded_plan:
+        raise HTTPException(status_code=404, detail="No Multi-Short plan found")
+    plan_rec, plan_data = loaded_plan
+    plan = ShortsPlanDocument.model_validate(plan_data)
+
+    updated_shorts = [
+        s.model_copy(
+            update={
+                "voiceover_bridge_audio_path": None,
+                "voiceover_bridge_source": "none",
+                "context_strategy": "context_banner_only" if s.opening_context_headline else "native_clear",
+            }
+        )
+        if s.short_id == short_id
+        else s
+        for s in plan.shorts
+    ]
+    new_plan = plan.model_copy(update={"shorts": updated_shorts})
+    new_rec = storage.save_versioned_artifact(db, project_id, "shorts_plan", new_plan, parent_version=plan_rec.version)
+    return {"shorts_plan_version": new_rec.version, "short_id": short_id, "removed": True}

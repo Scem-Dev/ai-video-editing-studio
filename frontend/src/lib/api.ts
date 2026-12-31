@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   ARollResponseSchema,
+  ApiKeyStatusSchema,
   AutoForgeTrendResponseSchema,
   BrandProfileSchema,
   ClipIntelligenceSummarySchema,
@@ -20,16 +21,22 @@ import {
   QAReportsResponseSchema,
   ReconnectDrivesResponseSchema,
   ReferenceUploadResponseSchema,
+  SaveApiKeysResponseSchema,
   ScriptProposalResponseSchema,
   SelectedStoryboardsResponseSchema,
   ShortsPlanResponseSchema,
   StageCostEstimateSchema,
   StoryboardResponseSchema,
   StudioBillingSettingsSchema,
+  TestApiKeysResponseSchema,
   TranscriptResponseSchema,
   TrendForgeOverviewSchema,
   UsageSummarySchema,
   VisionResponseSchema,
+  VoiceoverBridgeResultSchema,
+  VoiceProfileSchema,
+  VoiceProfilesResponseSchema,
+  type ApiKeyStatus,
   type ApprovedScript,
   type ARollResponse,
   type AudioEnhancePreset,
@@ -54,14 +61,19 @@ import {
   type QAReportsResponse,
   type ReconnectDrivesResponse,
   type ReferenceUploadResponse,
+  type SaveApiKeysResponse,
   type ShortsPlanResponse,
   type StageCostEstimate,
   type StoryboardDocument,
   type StudioBillingSettings,
   type SubtitleMode,
+  type TestApiKeysResponse,
   type TrendForgeOverview,
   type UsageSummary,
   type VisualStyleMode,
+  type VoiceoverBridgeResult,
+  type VoiceProfile,
+  type VoiceProfilesResponse,
 } from "./schemas";
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000";
@@ -97,6 +109,106 @@ export function mediaUrl(relUrl?: string | null): string | null {
 
 export const api = {
   getHealth: (): Promise<HealthStatus> => requestJson("/api/health", undefined, HealthSchema),
+
+  getApiKeyStatus: (): Promise<ApiKeyStatus> =>
+    requestJson("/api/health/api-keys", undefined, ApiKeyStatusSchema),
+
+  getVoiceProfiles: (projectId: string): Promise<VoiceProfilesResponse> =>
+    requestJson(`/api/projects/${projectId}/script/voice-profiles`, undefined, VoiceProfilesResponseSchema),
+
+  registerClonedVoice: async (
+    projectId: string,
+    consentBlob: Blob,
+    displayName: string,
+    languageCode: string
+  ): Promise<{ profile: VoiceProfile }> => {
+    const fd = new FormData();
+    fd.append("consent_audio", consentBlob, "consent.webm");
+    fd.append("display_name", displayName);
+    fd.append("language_code", languageCode);
+    return requestJson(
+      `/api/projects/${projectId}/script/voice-profiles/register`,
+      { method: "POST", body: fd },
+      z.object({ profile: VoiceProfileSchema })
+    );
+  },
+
+  generateShortVoiceoverBridge: (
+    projectId: string,
+    shortId: string,
+    payload: {
+      script_spoken?: string;
+      script_en?: string;
+      language_code?: string;
+      voice_profile_id?: string | null;
+      prebuilt_voice_name?: string;
+    }
+  ): Promise<VoiceoverBridgeResult> =>
+    requestJson(
+      `/api/projects/${projectId}/script/shorts-plan/${encodeURIComponent(shortId)}/voiceover-bridge/generate`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      },
+      VoiceoverBridgeResultSchema
+    ),
+
+  uploadShortVoiceoverBridge: async (
+    projectId: string,
+    shortId: string,
+    audioBlob: Blob,
+    scriptSpoken: string,
+    scriptEn: string
+  ): Promise<VoiceoverBridgeResult> => {
+    const fd = new FormData();
+    fd.append("audio", audioBlob, "intro_bridge.webm");
+    fd.append("script_spoken", scriptSpoken);
+    fd.append("script_en", scriptEn);
+    return requestJson(
+      `/api/projects/${projectId}/script/shorts-plan/${encodeURIComponent(shortId)}/voiceover-bridge/upload`,
+      { method: "POST", body: fd },
+      VoiceoverBridgeResultSchema
+    );
+  },
+
+  deleteShortVoiceoverBridge: (
+    projectId: string,
+    shortId: string
+  ): Promise<{ shorts_plan_version: number; short_id: string; removed: boolean }> =>
+    requestJson(
+      `/api/projects/${projectId}/script/shorts-plan/${encodeURIComponent(shortId)}/voiceover-bridge`,
+      { method: "DELETE" },
+      z.object({ shorts_plan_version: z.number(), short_id: z.string(), removed: z.boolean() })
+    ),
+
+  saveApiKeys: (payload: {
+    gemini_api_key?: string | null;
+    gemini_paid_api_key?: string | null;
+    pexels_api_key?: string | null;
+    pixabay_api_key?: string | null;
+    ai_provider?: string | null;
+    clear_gemini_paid_api_key?: boolean;
+    clear_pexels_api_key?: boolean;
+    clear_pixabay_api_key?: boolean;
+    verify?: boolean;
+    save_if_unverified?: boolean;
+  }): Promise<SaveApiKeysResponse> =>
+    requestJson(
+      "/api/health/api-keys",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      },
+      SaveApiKeysResponseSchema
+    ),
+
+  testApiKeys: (): Promise<TestApiKeysResponse> =>
+    requestJson("/api/health/api-keys/test", { method: "POST" }, TestApiKeysResponseSchema),
+
+  dismissApiKeyAlert: (): Promise<ApiKeyStatus> =>
+    requestJson("/api/health/api-keys/dismiss-alert", { method: "POST" }, ApiKeyStatusSchema),
 
   runHardwareAutoSetup: (startOllama = true, autoInstallLocalLlm = true): Promise<HardwareAutoSetupResponse> =>
     requestJson(

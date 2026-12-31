@@ -101,24 +101,32 @@ class OllamaAIProvider(AIProvider):
         # Prefer strict JSON Schema format; fall back to plain `"json"` if a schema keyword isn't supported
         for fmt in (json_schema, "json"):
             payload = {**base_payload, "format": fmt}
-            try:
-                with httpx.Client(timeout=self.timeout_sec) as client:
-                    resp = client.post(f"{self.base_url}/api/chat", json=payload)
-                if resp.status_code == 200:
-                    vram_scheduler.mark_ollama_model_loaded(chosen_model)
-                    data = resp.json()
-                    content = str(((data.get("message") or {}).get("content")) or "")
-                    cleaned = _strip_reasoning_tags(content)
-                    if cleaned:
-                        return cleaned
-                elif resp.status_code == 400 and fmt != "json":
-                    continue
-                else:
+            for attempt in range(2):
+                try:
+                    with httpx.Client(timeout=self.timeout_sec) as client:
+                        resp = client.post(f"{self.base_url}/api/chat", json=payload)
+                    if resp.status_code == 200:
+                        vram_scheduler.mark_ollama_model_loaded(chosen_model)
+                        data = resp.json()
+                        content = str(((data.get("message") or {}).get("content")) or "")
+                        cleaned = _strip_reasoning_tags(content)
+                        if cleaned:
+                            return cleaned
+                        break
+                    if resp.status_code == 400 and fmt != "json":
+                        break
                     resp.raise_for_status()
-            except httpx.HTTPStatusError:
-                if fmt != "json":
-                    continue
-                raise
+                except (httpx.RemoteProtocolError, httpx.ReadError, httpx.ConnectError):
+                    if attempt == 0:
+                        import time as _t
+
+                        _t.sleep(1.5)
+                        continue
+                    raise
+                except httpx.HTTPStatusError:
+                    if fmt != "json":
+                        break
+                    raise
 
         raise RuntimeError(f"Ollama model '{chosen_model}' returned empty JSON response.")
 
